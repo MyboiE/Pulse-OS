@@ -9,13 +9,11 @@
   ╚═╝      ╚═════╝ ╚══════╝╚══════╝╚══════╝       ╚═════╝ ╚══════╝
 ```
 
-Bukan Distribusi Linux, bukan juga Sistem Operasi yang umum. **Pulse-OS** adalah sistem operasi edukatif berbasis kernel **x86 32-bit bare-metal (Protected Mode, Ring 0)** yang dibangun dari nol menggunakan bahasa **C** dan **Assembly (NASM)**.
+Bukan Distribusi Linux, bukan juga Sistem Operasi yang umum. **Pulse-OS** adalah sistem operasi berbasis kernel **x86 32-bit bare-metal (Protected Mode, Ring 0)** yang dibangun dari nol menggunakan bahasa **C** dan **Assembly (NASM)**.
 
 OS ini dikembangkan sebagai proyek tugas besar mata kuliah Sistem Operasi untuk memahami implementasi subsistem kernel modern (proses, penjadwalan, sinkronisasi, alokasi memori, sistem berkas, dan proteksi) yang diterapkan langsung pada studi kasus **Sistem Manajemen Instalasi Gawat Darurat (IGD) Rumah Sakit**.
 
 Kernel di-boot melalui standar **Multiboot**, sehingga dapat dijalankan langsung pada emulator **QEMU** maupun perangkat fisik via **GRUB Bootable ISO**.
-
-Versi saat ini: **v1.0.0 (Release)**
 
 ---
 
