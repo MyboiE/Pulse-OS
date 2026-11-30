@@ -196,29 +196,4 @@ void vfs_list(void) {
     vga_print("(VFS Kosong)\n");
 }
 
-int test_input_overflow(void) {
-  vfs_create("ovfl-chk.tmp");
-  char big_buf[MAX_FILE_SIZE + 4];
-  for (int i = 0; i < MAX_FILE_SIZE + 3; i++) big_buf[i] = 'X';
-  big_buf[MAX_FILE_SIZE + 3] = '\0';
-  int res = vfs_write("ovfl-chk.tmp", big_buf);
-  vfs_delete("ovfl-chk.tmp");
-  return (res != 0); /* Berhasil jika penulisan melebihi kapasitas ditolak */
-}
-
-int test_visitor_denial(void) {
-  user_role_t old_role = protect_current_role();
-  protect_set_role(ROLE_VISITOR_ADMIN);
-
-  int denied_create = (vfs_create("patient-unauth.tmp") != 0);
-  int denied_write  = (vfs_write("patient-A.txt", "unauth") != 0);
-  int denied_read   = (vfs_read("patient-A.txt", (char[16]){0}, 16) != 0);
-  int denied_delete = (vfs_delete("patient-A.txt") != 0);
-
-  int allowed_visitor = (vfs_create("visitor-demo.tmp") == 0);
-  vfs_delete("visitor-demo.tmp");
-
-  protect_set_role(old_role);
-  return (denied_create && denied_write && denied_read && denied_delete && allowed_visitor);
-}
 

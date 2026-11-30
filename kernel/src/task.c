@@ -573,7 +573,9 @@ void task_run_tests(void) {
    Scheduler Tick - Dipanggil saat Tick / Unit Kerja untuk Mengecek Preemption
    ============================================================================ */
 void scheduler_tick(void) {
-    schedule();
+    if (current_thread >= 0) {
+        schedule();
+    }
 }
 
 /* ============================================================================

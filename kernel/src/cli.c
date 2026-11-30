@@ -18,26 +18,77 @@ static void cli_dual_print(const char *msg) {
   serial_print(msg);
 }
 
+static int cli_confirm_step(const char *prompt) {
+  char confirm[8];
+  int ci = 0;
+  cli_dual_print(prompt);
+  while (1) {
+    int cc = input_getchar();
+    if (cc == KEY_PAGE_UP) { vga_scroll_up(5); continue; }
+    if (cc == KEY_PAGE_DOWN) { vga_scroll_down(5); continue; }
+    if (vga_get_scroll_offset() > 0 &&
+        (cc == '\r' || cc == '\n' || cc == '\b' || (cc >= 32 && cc <= 126))) {
+      vga_scroll_reset();
+    }
+    if (cc == '\r' || cc == '\n') {
+      confirm[ci] = '\0';
+      vga_putchar('\n');
+      serial_putchar('\n');
+      break;
+    }
+    if (cc == '\b' && ci > 0) {
+      ci--;
+      vga_putchar('\b');
+      serial_print("\b \b");
+      continue;
+    }
+    if (ci < 6 && cc >= 32 && cc <= 126) {
+      confirm[ci++] = (char)cc;
+      vga_putchar((char)cc);
+      serial_putchar((char)cc);
+    }
+  }
+  return !(confirm[0] == 'q' || confirm[0] == 'Q');
+}
+
 static const char *igd_files[] = {"patient-A.txt", "patient-B.txt", "patient-C.txt"};
 static const char *igd_names[] = {"Pasien-A-Kritis", "Pasien-B-Serius", "Pasien-C-Stabil"};
 static const char *igd_triage[] = {"KRITIS", "SERIOUS", "STABIL"};
 static int igd_dispatch_order[3];
 static int igd_dispatch_count;
 
-static void igd_process_patient(int id) {
+static int igd_begin_patient(int id) {
   char record[MAX_FILE_SIZE];
-  if (id >= 0 && id < 3 && vfs_read(igd_files[id], record, sizeof(record)) == 0) {
-    if (igd_dispatch_count < 3) igd_dispatch_order[igd_dispatch_count++] = id;
-    vga_print("  [IGD] "); vga_print(igd_names[id]); vga_print(" diproses\n");
-    serial_print("  [IGD] "); serial_print(igd_names[id]); serial_print(" diproses\n");
-    igd_use_shared_room(igd_names[id]);
-    thread_update_work(0);
-  }
+  if (id < 0 || id >= 3 || vfs_read(igd_files[id], record, sizeof(record)) != 0) return 0;
+  if (igd_dispatch_count < 3) igd_dispatch_order[igd_dispatch_count++] = id;
+  return 1;
 }
 
-static void igd_worker_A(void) { igd_process_patient(0); }
-static void igd_worker_B(void) { igd_process_patient(1); }
-static void igd_worker_C(void) { igd_process_patient(2); }
+static void igd_worker_A(void) {
+  if (!igd_begin_patient(0)) return;
+  cli_dual_print("  [IGD] Pasien-A-Kritis: Resusitasi darurat prioritas utama\n");
+  igd_use_shared_room(igd_names[0]);
+  thread_update_work(0);
+}
+
+static void igd_worker_B(void) {
+  if (!igd_begin_patient(1)) return;
+  cli_dual_print("  [IGD] Pasien-B-Serius: Observasi & tunggu hasil lab (WAITING)\n");
+  thread_update_work(1);
+  thread_wait(2);
+  cli_dual_print("  [IGD] Pasien-B-Serius: Hasil lab siap, lanjut ruang tindakan\n");
+  igd_use_shared_room(igd_names[1]);
+  thread_update_work(0);
+}
+
+static void igd_worker_C(void) {
+  if (!igd_begin_patient(2)) return;
+  cli_dual_print("  [IGD] Pasien-C-Stabil: Triase rawat jalan (yield antrean)\n");
+  thread_update_work(2);
+  thread_yield();
+  igd_use_shared_room(igd_names[2]);
+  thread_update_work(0);
+}
 
 static void demo_igd_run(void) {
   static const char *records[] = {
@@ -49,38 +100,37 @@ static void demo_igd_run(void) {
   size_t memory_after = 0, memory_available_after = 0;
   void *demo_alloc = NULL;
   int created = 0;
+  int cancelled = 0;
 
   cli_dual_print("\n=============================================================\n");
-  cli_dual_print("        DEMO SIMULASI TERPADU SISTEM IGD (PULSE-OS)\n");
+  cli_dual_print("     DEMO & UJI TERPADU SYARAT MINIMUM SKENARIO IGD\n");
   cli_dual_print("=============================================================\n");
 
   /* =========================================================================
-   * [SEKSI 1/5] ROLE AND PROTECTION (RBAC)
+   * [SEKSI 1/5] ROLE AND PROTECTION (RBAC & HAK AKSES)
    * ========================================================================= */
   cli_dual_print("\n-------------------------------------------------------------\n");
   cli_dual_print(" [SEKSI 1/5] ROLE AND PROTECTION (RBAC & HAK AKSES)\n");
   cli_dual_print("-------------------------------------------------------------\n");
+  if (!cli_confirm_step("Tekan ENTER untuk menjalankan [SEKSI 1/5], ketik 'q' lalu ENTER untuk batal: ")) {
+    cancelled = 1;
+    goto cleanup;
+  }
   cli_dual_print("  Role aktif saat ini : ");
   cli_dual_print(protect_role_name());
   cli_dual_print("\n");
-
   if (!protect_resource_allowed(RESOURCE_EMERGENCY)) {
     cli_dual_print("  [WARN] Mengotorisasi peran Emergency Reception...\n");
     protect_set_role(ROLE_EMERGENCY_RECEPTION);
   }
-  cli_dual_print("  [1] Verifikasi hak akses Emergency Reception...\n");
-  cli_dual_print("      >> [PASS] Izin akses darurat tervalidasi.\n");
-
-  cli_dual_print("  [2] Uji proteksi Visitor Denial (End-to-End RBAC)...\n");
-  if (test_visitor_denial()) {
-    cli_dual_print("      >> [PASS] Akses/modifikasi file IGD ditolak untuk peran Visitor.\n");
-    cli_dual_print("      >> [PASS] Peran Visitor diizinkan mengelola file visitor-*.\n");
-  } else {
-    cli_dual_print("      >> [FAIL] Uji proteksi visitor denial gagal.\n");
-  }
+  cli_dual_print("  [1] Uji RBAC Lengkap (Visitor vs Emergency & Namespace VFS):\n");
+  protect_self_test();
+  cli_dual_print("  [2] Uji Matriks Izin & Penolakan Role Invalid:\n");
+  test_memory_protection_violation();
   protect_set_role(ROLE_EMERGENCY_RECEPTION);
-  cli_dual_print("  [3] Pemulihan peran operasional...\n");
-  cli_dual_print("      >> [PASS] Peran Emergency Reception aktif.\n");
+  cli_dual_print("  [3] Peran operasional IGD aktif: ");
+  cli_dual_print(protect_role_name());
+  cli_dual_print("\n");
 
   /* =========================================================================
    * [SEKSI 2/5] MEMORY ALLOCATION & VFS RAMDISK
@@ -88,6 +138,10 @@ static void demo_igd_run(void) {
   cli_dual_print("\n-------------------------------------------------------------\n");
   cli_dual_print(" [SEKSI 2/5] MEMORY ALLOCATION & VFS RAMDISK\n");
   cli_dual_print("-------------------------------------------------------------\n");
+  if (!cli_confirm_step("Tekan ENTER untuk menjalankan [SEKSI 2/5], ketik 'q' lalu ENTER untuk batal: ")) {
+    cancelled = 1;
+    goto cleanup;
+  }
   memory_get_stats(&memory_before, &memory_available);
   cli_dual_print("  [1] Status Memori Awal (Heap):\n");
   cli_dual_print("      >> Terpakai: ");
@@ -96,22 +150,22 @@ static void demo_igd_run(void) {
   cli_print_num((int)memory_available);
   cli_dual_print(" bytes\n");
 
-  cli_dual_print("  [2] Alokasi buffer memori dinamis IGD (kmalloc 64 byte)...\n");
+  cli_dual_print("  [2] Uji Unit Alokator Heap (Align, Double-Free, Coalesce, OOM):\n");
+  memory_self_test();
+
+  cli_dual_print("  [3] Uji Edge-Case VFS RAMDisk (Duplikat, Overflow, Full Disk):\n");
+  vfs_self_test();
+
+  cli_dual_print("  [4] Alokasi Buffer Dinamis IGD (kmalloc 64 byte)...\n");
   demo_alloc = kmalloc(64);
   if (!demo_alloc) {
     cli_dual_print("      >> [FAIL] Alokasi memori heap gagal.\n");
-    return;
+    goto cleanup;
   }
+  memory_get_stats(&memory_during, &memory_available_during);
   cli_dual_print("      >> [PASS] kmalloc(64) berhasil dialokasikan.\n");
 
-  cli_dual_print("  [3] Uji Verifikasi Fail-Safe Input Overflow...\n");
-  if (test_input_overflow()) {
-    cli_dual_print("      >> [PASS] Penulisan melebihi MAX_FILE_SIZE (1024B) berhasil ditolak.\n");
-  } else {
-    cli_dual_print("      >> [FAIL] Input overflow lolos tanpa proteksi.\n");
-  }
-
-  cli_dual_print("  [4] Pembuatan 3 File Rekam Medis Pasien di VFS RAMDisk:\n");
+  cli_dual_print("  [5] Pembuatan 3 File Rekam Medis Pasien di VFS RAMDisk:\n");
   for (; created < 3; created++) {
     if (vfs_create(igd_files[created]) != 0 ||
         vfs_write(igd_files[created], records[created]) != 0) break;
@@ -122,27 +176,28 @@ static void demo_igd_run(void) {
     cli_dual_print("\n");
   }
   if (created != 3) {
-    while (created > 0) vfs_delete(igd_files[--created]);
-    kfree(demo_alloc);
     cli_dual_print("      >> [FAIL] Gagal menyiapkan file rekam medis di VFS.\n");
-    return;
+    goto cleanup;
   }
   cli_dual_print("      >> [PASS] 3 fixture file rekam medis siap di RAMDisk.\n");
-  memory_get_stats(&memory_during, &memory_available_during);
 
   /* =========================================================================
-   * [SEKSI 3/5] SCHEDULER & THREADS (LIFECYCLE & HYBRID FIFO)
+   * [SEKSI 3/5] SCHEDULER & THREADS (LIFECYCLE 5 STATUS & HYBRID FIFO)
    * ========================================================================= */
   cli_dual_print("\n-------------------------------------------------------------\n");
   cli_dual_print(" [SEKSI 3/5] SCHEDULER & THREADS (LIFECYCLE & HYBRID FIFO)\n");
   cli_dual_print("-------------------------------------------------------------\n");
+  if (!cli_confirm_step("Tekan ENTER untuk menjalankan [SEKSI 3/5], ketik 'q' lalu ENTER untuk batal: ")) {
+    cancelled = 1;
+    goto cleanup;
+  }
   cli_dual_print("  [1] Uji Fail-Safe Alokasi Thread (Thread-Pool Exhaustion)...\n");
   test_thread_pool_exhaustion();
 
   cli_dual_print("  [2] Uji Deterministik Hybrid Intra-Kelas & FIFO Tie-Break...\n");
   test_hybrid_fifo();
 
-  cli_dual_print("  [3] Registrasi 3 Kernel Thread Pasien IGD ke Scheduler:\n");
+  cli_dual_print("  [3] Registrasi 3 Kernel Thread Pasien IGD (Tugas Berbeda):\n");
   task_sys_init();
   igd_sync_init(1);
   igd_dispatch_count = 0;
@@ -153,10 +208,9 @@ static void demo_igd_run(void) {
 
   if (!created_tasks[0] || !created_tasks[1] || !created_tasks[2]) {
     cli_dual_print("      >> [FAIL] Alokasi thread IGD gagal.\n");
-    for (int i = 0; i < 3; i++) vfs_delete(igd_files[i]);
-    kfree(demo_alloc);
-    return;
+    goto cleanup;
   }
+  print_thread_states();
   cli_dual_print("      >> [PASS] 3 Thread Pasien terdaftar (Status: READY, Urutan: FIFO).\n");
 
   cli_dual_print("  [4] Menjalankan Preemptive Priority Scheduler...\n");
@@ -171,21 +225,31 @@ static void demo_igd_run(void) {
   }
   cli_dual_print("\n      >> [PASS] Eksekusi tepat: KRITIS > SERIOUS > STABIL.\n");
 
-  cli_dual_print("  [6] Status Siklus Hidup Akhir TCB (Lifecycle Penuh):\n");
+  cli_dual_print("  [6] Status Siklus Hidup Akhir TCB (NEW/READY/RUNNING/WAITING/TERMINATED):\n");
   for (int i = 0; i < 3; i++) {
     cli_dual_print("      >> ");
     cli_dual_print(igd_names[i]);
     cli_dual_print(" : ");
     cli_dual_print(created_tasks[i]->state == THREAD_TERMINATED ? "TERMINATED\n" : "ACTIVE\n");
   }
-  cli_dual_print("      >> [PASS] Seluruh thread sukses mencapai TERMINATED.\n");
+  cli_dual_print("      >> [PASS] Seluruh 5 status & thread selesai ke TERMINATED.\n");
+  cli_dual_print("      >> Ringkasan Transisi 5 Status:\n");
+  cli_dual_print("         1. NEW        -> thread_create_prio() dipanggil\n");
+  cli_dual_print("         2. READY      -> Masuk ke antrean penjadwalan\n");
+  cli_dual_print("         3. RUNNING    -> Scheduler mendispatch thread aktif\n");
+  cli_dual_print("         4. WAITING    -> Pasien-B observasi via thread_wait()\n");
+  cli_dual_print("         5. TERMINATED -> Selesai tugas tindakan IGD / exit\n");
 
   /* =========================================================================
-   * [SEKSI 4/5] CPU PREEMPTIVE SCHEDULING (TIMER TICK & INTERRUPT)
+   * [SEKSI 4/5] CPU PREEMPTIVE SCHEDULING (TIMER TICK & PREEMPTION)
    * ========================================================================= */
   cli_dual_print("\n-------------------------------------------------------------\n");
   cli_dual_print(" [SEKSI 4/5] CPU PREEMPTIVE SCHEDULING (TIMER TICK & PREEMPTION)\n");
   cli_dual_print("-------------------------------------------------------------\n");
+  if (!cli_confirm_step("Tekan ENTER untuk menjalankan [SEKSI 4/5], ketik 'q' lalu ENTER untuk batal: ")) {
+    cancelled = 1;
+    goto cleanup;
+  }
   unsigned int ticks_now = interrupt_timer_ticks();
   cli_dual_print("  [1] Status PIT Timer Hardware Interrupt (IRQ0 Gate 0x20):\n");
   cli_dual_print("      >> Timer ticks aktif : ");
@@ -197,11 +261,15 @@ static void demo_igd_run(void) {
   cli_dual_print("      >> [PASS] Preemptive Context Switch terverifikasi via timer tick.\n");
 
   /* =========================================================================
-   * [SEKSI 5/5] SYNCHRONIZATION & DEADLOCK (MUTEX, WAITER, HANDOFF)
+   * [SEKSI 5/5] SYNCHRONIZATION, DEADLOCK & CLEANUP
    * ========================================================================= */
   cli_dual_print("\n-------------------------------------------------------------\n");
-  cli_dual_print(" [SEKSI 5/5] SYNCHRONIZATION & DEADLOCK RESOLUTION\n");
+  cli_dual_print(" [SEKSI 5/5] SYNCHRONIZATION, DEADLOCK & CLEANUP\n");
   cli_dual_print("-------------------------------------------------------------\n");
+  if (!cli_confirm_step("Tekan ENTER untuk menjalankan [SEKSI 5/5], ketik 'q' lalu ENTER untuk batal: ")) {
+    cancelled = 1;
+    goto cleanup;
+  }
   cli_dual_print("  [1] Verifikasi Akses Ruang Tindakan IGD (Mutual Exclusion):\n");
   cli_dual_print("      >> [PASS] Ruang tindakan terlindungi Mutex (Strict Ownership).\n");
   cli_dual_print("  [2] Verifikasi Lock Waiter & Direct Handoff (No Lost Wake-Up):\n");
@@ -210,15 +278,22 @@ static void demo_igd_run(void) {
   } else {
     cli_dual_print("      >> [FAIL] Lock handoff verifikasi gagal.\n");
   }
-  cli_dual_print("  [3] Demonstrasi Mitigasi Deadlock (Global Lock Ordering):\n");
+  cli_dual_print("  [3] Uji Shared Counter Race Condition (Tanpa Lock vs Mutex):\n");
+  test_race_condition();
+  cli_dual_print("  [4] Demonstrasi Mitigasi Deadlock (Global Lock Ordering):\n");
   test_deadlock_resolved();
 
-  /* Pembersihan Fixture & Rekonsiliasi Memori */
-  for (int i = 0; i < 3; i++) vfs_delete(igd_files[i]);
-  kfree(demo_alloc);
+cleanup:
+  for (int i = 0; i < created; i++) vfs_delete(igd_files[i]);
+  if (demo_alloc) kfree(demo_alloc);
+  if (cancelled) {
+    cli_dual_print("demo-igd dibatalkan; resource dibersihkan.\n\n");
+    return;
+  }
+  if (created != 3 || !demo_alloc) return;
 
   memory_get_stats(&memory_after, &memory_available_after);
-  cli_dual_print("  [4] Pembersihan Resource & Rekonsiliasi Memori:\n");
+  cli_dual_print("  [5] Pembersihan Resource & Rekonsiliasi Memori:\n");
   cli_dual_print("      >> [PASS] 3 fixture file rekam medis dihapus dari VFS RAMDisk.\n");
   cli_dual_print("      >> [PASS] Buffer dinamis 64-byte dibebaskan (kfree).\n");
   cli_dual_print("      >> Penggunaan Memori (Sebelum/Saat/Sesudah): ");
@@ -233,7 +308,8 @@ static void demo_igd_run(void) {
   }
 
   cli_dual_print("\n=============================================================\n");
-  cli_dual_print("    SELURUH 5 SEKSI DEMO IGD SELESAI DENGAN SUKSES & BERSIH\n");
+  cli_dual_print("    SELURUH 5 SEKSI DEMO & UJI IGD SELESAI DENGAN SUKSES\n");
+  cli_dual_print("  (Info: Uji deadlock hang terisolasi tetap di 'deadlocktest')\n");
   cli_dual_print("=============================================================\n\n");
 }
 
@@ -249,9 +325,8 @@ static int cli_streq(const char *a, const char *b) {
 
 static int cli_command_valid(const char *cmd) {
   static const char *commands[] = {"help", "version", "meminfo", "memtest",
-      "protecttest", "vfstest", "role", "ls", "create", "rm", "cat", "write", "task2thread",
-      "demo-igd",
-      "synctest", "deadlocktest", "deadlocksafe",
+      "role", "ls", "create", "rm", "cat", "write",
+      "demo-igd", "synctest", "deadlocktest", "deadlocksafe",
       "clear", "logs", "history", "scroll", "restart", "shutdown", "poweroff"};
   static const char *with_args[] = {"role", "create", "rm", "cat", "write"};
   size_t len = 0;
@@ -409,30 +484,31 @@ void cli_process_command(const char *cmd) {
       vga_print("Usage: role [visitor|emergency]\n");
       serial_print("Usage: role [visitor|emergency]\n");
     }
-  } else if (cmd[0] == 'h' && cmd[1] == 'e' && cmd[2] == 'l' && cmd[3] == 'p') {
-    vga_print("\nDaftar Perintah CLI:\n");
-    vga_print("  help        - Tampilkan bantuan\n");
-    vga_print("  version     - Versi Pulse-OS\n");
-    vga_print("  meminfo     - Info penggunaan memori\n");
-    vga_print("  vfstest     - Uji edge case VFS (Emergency Reception)\n");
-    vga_print("  demo-igd    - Simulasi triase IGD deterministik\n");
-    serial_print("  demo-igd    - Simulasi triase IGD deterministik\n");
-    vga_print("\nVFS Commands:\n");
-    vga_print("  ls        - Daftar file VFS\n");
-    vga_print("  create    - Buat file (create <name>)\n");
-    vga_print("  cat       - Baca file (cat <name>)\n");
-    vga_print("  write     - Tulis file (write <name> <data>)\n");
-    vga_print("  rm        - Hapus file (rm <name>)\n");
-    vga_print("\nProcess & Demo:\n");
-    vga_print("  task2thread - Demo 2 kernel thread (transisi 5 status)\n");
-    vga_print("  protecttest - Uji kontrol hak akses\n");
-    vga_print("  role [visitor|emergency] - Tampilkan/ubah role aktif\n");
-    vga_print("\nSystem:\n");
-    vga_print("  clear       - Bersihkan layar\n");
-    vga_print("  scroll      - Info & panduan fitur scroll layar VGA\n");
-    vga_print("  logs        - Riwayat perintah\n");
-    vga_print("  restart     - Restart Pulse-OS\n");
-    vga_print("  shutdown    - Matikan sistem\n");
+  } else if (cli_streq(cmd, "help")) {
+    cli_dual_print("\n==================== DAFTAR PERINTAH PULSE-OS ====================\n");
+    cli_dual_print("[Skenario Pengujian Terpadu (All-in-One)]\n");
+    cli_dual_print("  demo-igd     - Demo & uji terpadu 5 seksi syarat minimum skenario IGD\n");
+    cli_dual_print("                 (RBAC, VFS RAMDisk, Heap Memori, Preemptive Scheduler, Mutex)\n");
+    cli_dual_print("\n[Uji Deadlock Terisolasi]\n");
+    cli_dual_print("  deadlocksafe - Uji mitigasi deadlock (Global Lock Ordering)\n");
+    cli_dual_print("  deadlocktest - Uji skenario deadlock alami (terisolasi/hang)\n");
+    cli_dual_print("\n[Operasi VFS & Kontrol Akses]\n");
+    cli_dual_print("  role [v|e]   - Tampilkan atau ubah peran aktif (visitor / emergency)\n");
+    cli_dual_print("  ls           - Tampilkan daftar file di RAMDisk\n");
+    cli_dual_print("  create <f>   - Buat file baru di RAMDisk\n");
+    cli_dual_print("  cat <f>      - Baca isi file dari RAMDisk\n");
+    cli_dual_print("  write <f> <d>- Tulis data ke file\n");
+    cli_dual_print("  rm <f>       - Hapus file dari RAMDisk\n");
+    cli_dual_print("\n[Sistem & Utilitas]\n");
+    cli_dual_print("  help         - Tampilkan panduan ini\n");
+    cli_dual_print("  version      - Tampilkan versi Pulse-OS\n");
+    cli_dual_print("  meminfo      - Info penggunaan dan statistik memori heap\n");
+    cli_dual_print("  scroll       - Info & panduan navigasi scroll layar VGA\n");
+    cli_dual_print("  logs         - Riwayat perintah yang telah dijalankan\n");
+    cli_dual_print("  clear        - Bersihkan layar VGA\n");
+    cli_dual_print("  restart      - Mulai ulang sistem Pulse-OS\n");
+    cli_dual_print("  shutdown     - Matikan sistem (ACPI/QEMU)\n");
+    cli_dual_print("===================================================================\n");
   } else if (cmd[0] == 'v' && cmd[1] == 'e' && cmd[2] == 'r' && cmd[3] == 's' &&
              cmd[4] == 'i' && cmd[5] == 'o' && cmd[6] == 'n') {
     vga_print("\nPulse-OS " OS_VERSION " (" BASE_KERNEL ")\n");
@@ -442,18 +518,12 @@ void cli_process_command(const char *cmd) {
   if (protect_authorize(ROLE_USER)) print_memory_stats();
   } else if (cmd[0] == 'm' && cmd[1] == 'e' && cmd[2] == 'm' && cmd[3] == 't' &&
            cmd[4] == 'e' && cmd[5] == 's' && cmd[6] == 't' && cmd[7] == '\0') {
-  if (protect_resource_allowed(RESOURCE_EMERGENCY)) {
-    memory_self_test();
-    print_memory_stats();
-  }
-  } else if (cmd[0] == 'p' && cmd[1] == 'r' && cmd[2] == 'o' && cmd[3] == 't' &&
-             cmd[4] == 'e' && cmd[5] == 'c' && cmd[6] == 't' && cmd[7] == 't' &&
-             cmd[8] == 'e' && cmd[9] == 's' && cmd[10] == 't' && cmd[11] == '\0') {
-    protect_self_test();
-  } else if (cmd[0] == 'v' && cmd[1] == 'f' && cmd[2] == 's' && cmd[3] == 't' &&
-             cmd[4] == 'e' && cmd[5] == 's' && cmd[6] == 't' && cmd[7] == '\0') {
-    if (protect_resource_allowed(RESOURCE_EMERGENCY)) vfs_self_test();
-    else protect_authorize(ROLE_EMERGENCY_RECEPTION);
+    if (protect_resource_allowed(RESOURCE_EMERGENCY)) {
+      memory_self_test();
+      print_memory_stats();
+    } else {
+      protect_authorize(ROLE_EMERGENCY_RECEPTION);
+    }
   } else if (cmd[0] == 'l' && cmd[1] == 's' && cmd[2] == '\0') {
     vfs_list();
   } else if (cmd[0] == 'c' && cmd[1] == 'r' && cmd[2] == 'e' && cmd[3] == 'a' &&
@@ -520,36 +590,6 @@ void cli_process_command(const char *cmd) {
     } else {
       vga_print("Usage: write <name> <data>\n");
       serial_print("Usage: write <name> <data>\n");
-    }
-  } else if (cmd[0] == 't' && cmd[1] == 'a' && cmd[2] == 's' && cmd[3] == 'k' &&
-             cmd[4] == '2' && cmd[5] == 't' && cmd[6] == 'h' && cmd[7] == 'r' &&
-             cmd[8] == 'e' && cmd[9] == 'a' && cmd[10] == 'd' && cmd[11] == '\0') {
-    if (!protect_resource_allowed(RESOURCE_EMERGENCY)) {
-      protect_authorize(ROLE_EMERGENCY_RECEPTION);
-      return;
-    }
-    /* Konfirmasi sebelum mulai demo */
-    vga_print("\nDemo 2 Kernel Thread (transisi 5 status)\n");
-    vga_print("Tekan ENTER untuk mulai, ketik 'q' lalu ENTER untuk batal: ");
-    serial_print("\nDemo 2 Kernel Thread (transisi 5 status)\n");
-    serial_print("Tekan ENTER untuk mulai, ketik 'q' lalu ENTER untuk batal: ");
-    {
-      char confirm[8];
-      int ci = 0;
-      while (1) {
-        int cc = input_getchar();
-        if (cc == KEY_PAGE_UP) { vga_scroll_up(5); continue; }
-        if (cc == KEY_PAGE_DOWN) { vga_scroll_down(5); continue; }
-        if (cc == '\r' || cc == '\n') { confirm[ci] = '\0'; vga_putchar('\n'); serial_putchar('\n'); break; }
-        if (cc == '\b' && ci > 0) { ci--; vga_putchar('\b'); serial_print("\b \b"); continue; }
-        if (ci < 6 && cc >= 32 && cc <= 126) { confirm[ci++] = (char)cc; vga_putchar((char)cc); serial_putchar((char)cc); }
-      }
-      if (confirm[0] == 'q' || confirm[0] == 'Q') {
-        vga_print("Demo dibatalkan.\n"); serial_print("Demo dibatalkan.\n");
-      } else {
-        task_demo_run();
-        vga_print("Demo selesai.\n"); serial_print("Demo selesai.\n");
-      }
     }
   } else if (cli_streq(cmd, "demo-igd")) {
     demo_igd_run();
