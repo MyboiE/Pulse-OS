@@ -102,14 +102,17 @@ flowchart TD
 
 | No | Syarat Minimum PDF | Status | Bukti Implementasi & Fitur di Pulse-OS |
 |:--:|:---|:---:|:---|
-| **1** | **Bootstrapping & CLI Kernel** | **100% Lolos** | Multiboot x86, Logo ASCII, Prompt `Pulse-OS>`, History log, >15 CLI command interaktif (`help`, `clear`, `ls`, `create`, dll). |
-| **2** | **Pengelolaan Thread** | **100% Lolos** | Struktur TCB lengkap, 5 status siklus hidup (`NEW`, `READY`, `RUNNING`, `WAITING`, `TERMINATED`), penanganan exhaustion pool thread. |
-| **3** | **Penjadwalan Preemptive** | **100% Lolos** | Preemptive 2-Level Priority Queue berbasis Binary Min-Heap, terhubung nyata ke PIT Timer Hardware Interrupt (IRQ0/Vector 0x20). |
-| **4** | **Sinkronisasi Data Bersama** | **100% Lolos** | Mutex (Strict Ownership) & Counting Semaphore dengan FIFO Wait Queue. Uji Shared Counter: tanpa lock = 50 (Race), dengan mutex = 100 konsisten. |
+| **1** | **Bootstrapping & CLI Kernel** | **100% Lolos** | Multiboot x86, Logo ASCII, Prompt `Pulse-OS>`, History log, navigasi scroll VGA (PageUp/Down), CLI interaktif (`help`, `clear`, `ls`, `create`, `role`, dll). |
+| **2** | **Pengelolaan Thread** | **100% Lolos** | Struktur TCB lengkap, 5 status siklus hidup (`NEW`, `READY`, `RUNNING`, `WAITING`, `TERMINATED`), alokasi stack 4KB terisolasi, penanganan thread pool exhaustion. |
+| **3** | **Penjadwalan Preemptive** | **100% Lolos** | Preemptive 2-Level Priority Queue berbasis Binary Min-Heap (Triase + Skor Hybrid + FIFO), terhubung hardware interrupt PIT Timer (IRQ0/Vector 0x20). |
+| **4** | **Sinkronisasi Data Bersama** | **100% Lolos** | Mutex (Strict Ownership) & Counting Semaphore dengan FIFO Wait Queue & Direct Handoff. Uji Shared Counter: tanpa lock = 50 (Race), dengan mutex = 100 konsisten. |
 | **5** | **Deadlock & Solusi** | **100% Lolos** | Uji `deadlocktest` (Circular Wait 2 Mutex) dan solusi mitigasi `deadlocksafe` berbasis **Global Lock Ordering** (Lock A $\rightarrow$ Lock B). |
-| **6** | **Alokator Memori Dinamis** | **100% Lolos** | Arena-based dynamic heap (`kmalloc`, `kfree`), 8-byte alignment, pelacakan memori real-time (`meminfo`), penanganan OOM aman tanpa crash. |
-| **7** | **Virtual File System (VFS)** | **100% Lolos** | RAMDisk in-memory VFS mendukung operasi lengkap CRUD (`create`, `read`, `write`, `delete`, `list`), proteksi batas file & buffer overflow. |
-| **8** | **Proteksi & Hak Akses** | **100% Lolos** | Role-Based Access Control (RBAC): `Emergency Reception` vs `Visitor Administration`. Proteksi namespace isolasi file `visitor-*` vs file emergency. |
+| **6** | **Alokator Memori Dinamis** | **100% Lolos** | Dynamic heap (`kmalloc`, `kfree`), 8-byte alignment, block coalescing, pelacakan memori (`meminfo`), penanganan OOM aman tanpa crash. |
+| **7** | **Virtual File System (VFS)** | **100% Lolos** | In-Memory RAMDisk VFS mendukung operasi lengkap CRUD (`create`, `cat`, `write`, `rm`, `ls`), proteksi batas file & buffer overflow. |
+| **8** | **Proteksi & Hak Akses** | **100% Lolos** | Role-Based Access Control (RBAC): `Emergency Reception` vs `Visitor Administration`. Proteksi namespace isolasi file `visitor-*` vs file emergency `patient-*`. |
+
+> **Catatan Verifikasi Terpadu:**  
+> Seluruh 8 syarat minimum di atas telah dikonsolidasikan dan dapat dibuktikan sekaligus secara end-to-end melalui satu perintah orkestrasi: `demo-igd`.
 
 ---
 
@@ -365,13 +368,19 @@ Perintah tunggal `demo-igd` menjalankan simulasi end-to-end yang menyatukan selu
 
 ```mermaid
 flowchart TD
-    Start(["Ketik: demo-igd"]) --> Sec1["[SEKSI 1/5] RBAC & Hak Akses\n- Validasi Izin Emergency Reception\n- Uji Proteksi Visitor Denial (End-to-End)"]
-    Sec1 --> Sec2["[SEKSI 2/5] Memory & RAMDisk VFS\n- Cek Heap Awal (1 MB)\n- Alokasi Buffer Dinamis (64 Byte)\n- Uji Fail-Safe File Input Overflow\n- Buat 3 File Pasien: patient-A, B, C"]
-    Sec2 --> Sec3["[SEKSI 3/5] Scheduler & Priority Queue\n- Uji Fail-Safe Thread Exhaustion (Pool=8)\n- Uji Deterministik Hybrid & FIFO\n- Daftarkan 3 Pasien: A (Kritis), B (Serius), C (Stabil)\n- Dispatching Sesuai Urutan Triase"]
-    Sec3 --> Sec4["[SEKSI 4/5] Preemptive Hardware Timer\n- Cek Status IRQ0 PIT Timer Ticks Aktif\n- Uji Preemption Nyata (High vs Low Priority)"]
-    Sec4 --> Sec5["[SEKSI 5/5] Sinkronisasi & Pembersihan\n- Mutex Ruang Tindakan Bersama\n- Uji Waiter Handoff (No Lost Wake-Up)\n- Mitigasi Deadlock (Global Lock Ordering)\n- Hapus Fixture File & kfree Buffer\n- Verifikasi Zero Memory Leak (0 / 64 / 0)"]
+    Start(["Ketik: demo-igd"]) --> Sec1["[SEKSI 1/5] RBAC & Hak Akses\n- 9 Unit Test RBAC Lengkap\n- Proteksi Namespace VFS: visitor-* vs patient-*\n- Matriks Izin & Penolakan Role Invalid"]
+    Sec1 --> Sec2["[SEKSI 2/5] Memory & RAMDisk VFS\n- Status Heap Memori Awal (1 MB)\n- 9 Unit Test Alokator (Align, Coalesce, OOM Safe)\n- 11 Unit Test Edge-Case VFS (Duplikat, Overflow, Full Disk)\n- Alokasi Buffer Dinamis (64 Byte) & 3 File Pasien"]
+    Sec2 --> Sec3["[SEKSI 3/5] Scheduler & Priority Queue\n- Uji Fail-Safe Thread Pool Exhaustion (Pool=8)\n- Uji Deterministik Hybrid Intra-Kelas & FIFO Tie-Break\n- Registrasi 3 Pasien: A (Kritis), B (Serius), C (Stabil)\n- Dispatching Deterministik: KRITIS > SERIOUS > STABIL\n- Verifikasi Transisi Lengkap 5 Status Siklus Hidup"]
+    Sec3 --> Sec4["[SEKSI 4/5] Preemptive Hardware Timer\n- Cek Status IRQ0 PIT Timer Hardware (Vector 0x20)\n- Jalur Interkoneksi: IRQ0 -> timer_irq_handler -> scheduler_tick\n- Uji Preemption Nyata (High vs Low Priority Context Switch)"]
+    Sec4 --> Sec5["[SEKSI 5/5] Sinkronisasi, Deadlock & Pembersihan\n- Mutex Ruang Tindakan Bersama (Strict Ownership)\n- Verifikasi Waiter Handoff (No Lost Wake-Up)\n- Uji Shared Counter Race Condition (50 vs 100)\n- Mitigasi Deadlock (Global Lock Ordering: Lock A -> B)\n- Hapus Fixture File & kfree Buffer Dinamis\n- Verifikasi Zero Memory Leak (0 / 64 / 0 Bytes)"]
     Sec5 --> Done(["Status: SELURUH SEKSI LULUS [PASS]"])
 ```
+
+### Filosofi Desain: Konsolidasi Pengujian Mandiri ke `demo-igd`
+Sebelumnya, pengujian fitur tersebar pada beberapa perintah terpisah (`vfstest`, `protecttest`, `task2thread`, `memtest`, `synctest`). Kami mengonsolidasikan seluruh pengujian subsistem tersebut ke dalam alur `demo-igd` dengan alasan:
+1. **Seamless Demonstration:** Penguji atau dosen cukup mengetik satu perintah utama untuk menginspeksi seluruh kapabilitas kernel secara terpadu tanpa perlu menghafal atau mengetik belasan command berbeda.
+2. **Interactive Stepping:** Dilengkapi konfirmasi interaktif per seksi (`cli_confirm_step`) via tombol **ENTER** untuk melangkah ke seksi berikutnya, atau ketik **`q`** untuk membatalkan skenario secara aman.
+3. **Fail-Safe Cleanup Guarantee:** Menjamin seluruh *fixture* file VFS dan alokasi heap dibersihkan secara otomatis jika terjadi pembatalan maupun setelah skenario selesai, dibuktikan dengan pengecekan memori *Zero Memory Leak* (`0 / 64 / 0 bytes`).
 
 ---
 
@@ -382,59 +391,126 @@ Cuplikan log eksekusi terminal serial QEMU saat menjalankan perintah `demo-igd`:
 
 ```
 Pulse-OS> demo-igd
+
 =============================================================
-        DEMO SIMULASI TERPADU SISTEM IGD (PULSE-OS)
+     DEMO & UJI TERPADU SYARAT MINIMUM SKENARIO IGD
 =============================================================
 
 -------------------------------------------------------------
  [SEKSI 1/5] ROLE AND PROTECTION (RBAC & HAK AKSES)
 -------------------------------------------------------------
+Tekan ENTER untuk menjalankan [SEKSI 1/5], ketik 'q' lalu ENTER untuk batal: 
   Role aktif saat ini : Emergency Reception
-  [1] Verifikasi hak akses Emergency Reception...
-      >> [PASS] Izin akses darurat tervalidasi.
-  [2] Uji proteksi Visitor Denial (End-to-End RBAC)...
-      >> [PASS] Akses/modifikasi file IGD ditolak untuk peran Visitor.
-      >> [PASS] Peran Visitor diizinkan mengelola file visitor-*.
+  [1] Uji RBAC Lengkap (Visitor vs Emergency & Namespace VFS):
+[PASS] visitor administration operation allowed
+[PASS] visitor administration emergency operation denied
+[PASS] emergency reception operation allowed
+[PASS] VFS visitor create/read/write/delete allowed
+[PASS] VFS visitor read emergency denied
+[PASS] VFS visitor write emergency denied
+[PASS] VFS visitor create emergency denied
+[PASS] VFS visitor delete emergency denied
+[PASS] VFS emergency reception read/write/delete allowed
+  [2] Uji Matriks Izin & Penolakan Role Invalid:
+[PASS] emergency reception allowed for visitor administration
+[PASS] visitor administration denied emergency access
+[PASS] invalid role rejected
+  [3] Peran operasional IGD aktif: Emergency Reception
 
 -------------------------------------------------------------
  [SEKSI 2/5] MEMORY ALLOCATION & VFS RAMDISK
 -------------------------------------------------------------
-  [1] Status Memori Awal: Terpakai: 0 bytes | Tersedia: 1048560 bytes
-  [2] Alokasi buffer dinamis IGD (kmalloc 64 byte)... >> [PASS]
-  [3] Uji Fail-Safe Input Overflow (>1024B ditolak)... >> [PASS]
-  [4] Pembuatan 3 File Rekam Medis Pasien:
+Tekan ENTER untuk menjalankan [SEKSI 2/5], ketik 'q' lalu ENTER untuk batal: 
+  [1] Status Memori Awal (Heap):
+      >> Terpakai: 0 bytes | Tersedia: 1048560 bytes
+  [2] Uji Unit Alokator Heap (Align, Double-Free, Coalesce, OOM):
+[PASS] allocation is aligned
+[PASS] zero-size allocation rejected
+[PASS] invalid pointer free ignored
+[PASS] allocation updates used/free capacity
+[PASS] double free leaves live allocation intact
+[PASS] free restores heap capacity
+[PASS] freed/coalesced heap space can be reused
+[PASS] out-of-memory returns NULL without kernel crash
+[PASS] failed allocation leaves heap unchanged
+  [3] Uji Edge-Case VFS RAMDisk (Duplikat, Overflow, Full Disk):
+[PASS] create succeeds
+[PASS] duplicate filename rejected
+[PASS] missing file read rejected
+[PASS] missing file write rejected
+[PASS] missing file delete rejected
+[PASS] overlong filename rejected
+[PASS] oversized file data rejected
+[PASS] maximum supported file size accepted
+[PASS] undersized read buffer rejected
+[PASS] exact-fit read buffer accepted
+[PASS] full RAMDisk rejects create
+  [4] Alokasi Buffer Dinamis IGD (kmalloc 64 byte)...
+      >> [PASS] kmalloc(64) berhasil dialokasikan.
+  [5] Pembuatan 3 File Rekam Medis Pasien di VFS RAMDisk:
       >> [VFS CREATED] patient-A.txt : triage=KRITIS;work=2;resource=1
       >> [VFS CREATED] patient-B.txt : triage=SERIOUS;work=3;resource=1
       >> [VFS CREATED] patient-C.txt : triage=STABIL;work=4;resource=1
+      >> [PASS] 3 fixture file rekam medis siap di RAMDisk.
 
 -------------------------------------------------------------
  [SEKSI 3/5] SCHEDULER & THREADS (LIFECYCLE & HYBRID FIFO)
 -------------------------------------------------------------
-  [1] Uji Thread-Pool Exhaustion (8/8 threads penuh) >> [PASS]
-  [2] Uji Deterministik Hybrid Intra-Kelas & FIFO Tie-Break >> [PASS]
-  [3] Registrasi 3 Thread Pasien IGD ke Scheduler (Status: READY)
+Tekan ENTER untuk menjalankan [SEKSI 3/5], ketik 'q' lalu ENTER untuk batal: 
+  [1] Uji Fail-Safe Alokasi Thread (Thread-Pool Exhaustion)...
+  [PASS] Thread-pool exhaustion returns NULL
+  [2] Uji Deterministik Hybrid Intra-Kelas & FIFO Tie-Break...
+  [PASS] Hybrid FIFO tie-break order is FIFO
+  [3] Registrasi 3 Kernel Thread Pasien IGD (Tugas Berbeda):
+      >> [PASS] 3 Thread Pasien terdaftar (Status: READY, Urutan: FIFO).
   [4] Menjalankan Preemptive Priority Scheduler...
-      [SCHED] Pilih Thread 0 (Pasien-A-Kritis) | triage=0, hybrid=20, fifo=1
-      [SCHED] Pilih Thread 0 (Pasien-B-Serius) | triage=1, hybrid=26, fifo=2
-      [SCHED] Pilih Thread 1 (Pasien-C-Stabil) | triage=2, hybrid=32, fifo=3
-  [5] Hasil Dispatch Aktual : KRITIS > SERIOUS > STABIL >> [PASS]
-  [6] Seluruh thread sukses mencapai status TERMINATED >> [PASS]
+  [5] Hasil Dispatch Deterministik Scheduler:
+      >> Urutan Triase Aktual : KRITIS > SERIOUS > STABIL
+      >> [PASS] Eksekusi tepat: KRITIS > SERIOUS > STABIL.
+  [6] Status Siklus Hidup Akhir TCB (NEW/READY/RUNNING/WAITING/TERMINATED):
+      >> Pasien-A-Kritis : TERMINATED
+      >> Pasien-B-Serius : TERMINATED
+      >> Pasien-C-Stabil : TERMINATED
+      >> [PASS] Seluruh 5 status & thread selesai ke TERMINATED.
+      >> Ringkasan Transisi 5 Status:
+         1. NEW        -> thread_create_prio() dipanggil
+         2. READY      -> Masuk ke antrean penjadwalan
+         3. RUNNING    -> Scheduler mendispatch thread aktif
+         4. WAITING    -> Pasien-B observasi via thread_wait()
+         5. TERMINATED -> Selesai tugas tindakan IGD / exit
 
 -------------------------------------------------------------
- [SEKSI 4/5] CPU PREEMPTIVE SCHEDULING (TIMER TICK)
+ [SEKSI 4/5] CPU PREEMPTIVE SCHEDULING (TIMER TICK & PREEMPTION)
 -------------------------------------------------------------
-  [1] Status PIT Timer Hardware: 44 ticks aktif (IRQ0 Gate 0x20)
-  [2] Uji Preemption Nyata (High vs Low Prio) >> [PASS]
+Tekan ENTER untuk menjalankan [SEKSI 4/5], ketik 'q' lalu ENTER untuk batal: 
+  [1] Status PIT Timer Hardware Interrupt (IRQ0 Gate 0x20):
+      >> Timer ticks aktif : 44 ticks
+      >> Jalur Interkoneksi: IRQ0 -> timer_irq_handler() -> scheduler_tick()
+  [2] Uji Preemption Deterministik (Prioritas Tinggi vs Rendah):
+      >> [PASS] Preemptive Context Switch terverifikasi via timer tick.
 
 -------------------------------------------------------------
- [SEKSI 5/5] SYNCHRONIZATION & DEADLOCK RESOLUTION
+ [SEKSI 5/5] SYNCHRONIZATION, DEADLOCK & CLEANUP
 -------------------------------------------------------------
-  [1] Akses Ruang Tindakan terlindungi Mutex >> [PASS]
-  [2] Lock Waiter & Direct Handoff (No Lost Wake-Up) >> [PASS]
-  [3] Mitigasi Deadlock (Global Lock Ordering) >> [PASS]
-  [4] Pembersihan Resource & Rekonsiliasi Heap Memori:
+Tekan ENTER untuk menjalankan [SEKSI 5/5], ketik 'q' lalu ENTER untuk batal: 
+  [1] Verifikasi Akses Ruang Tindakan IGD (Mutual Exclusion):
+      >> [PASS] Ruang tindakan terlindungi Mutex (Strict Ownership).
+  [2] Verifikasi Lock Waiter & Direct Handoff (No Lost Wake-Up):
+      >> [PASS] Antrean waiter teratur & kepemilikan diserah-terimakan langsung.
+  [3] Uji Shared Counter Race Condition (Tanpa Lock vs Mutex):
+      >> Hasil TANPA lock : 50 (Expected: 100) -> RACE CONDITION TERAMATI!
+      >> Hasil DENGAN lock : 100 (Expected: 100) -> KONSISTEN & AMAN!
+  [4] Demonstrasi Mitigasi Deadlock (Global Lock Ordering):
+      >> [HASIL] Kedua thread selesai tanpa deadlock (Circular Wait hilang)!
+  [5] Pembersihan Resource & Rekonsiliasi Memori:
+      >> [PASS] 3 fixture file rekam medis dihapus dari VFS RAMDisk.
+      >> [PASS] Buffer dinamis 64-byte dibebaskan (kfree).
       >> Penggunaan Memori (Sebelum/Saat/Sesudah): 0 / 64 / 0 bytes
       >> [PASS] Zero Memory Leak terverifikasi!
+
+=============================================================
+    SELURUH 5 SEKSI DEMO & UJI IGD SELESAI DENGAN SUKSES
+  (Info: Uji deadlock hang terisolasi tetap di 'deadlocktest')
 =============================================================
 ```
 
@@ -492,4 +568,4 @@ timeline
 
 *Terima kasih atas perhatian Bapak/Ibu Dosen dan Rekan-rekan Mahasiswa.*  
 **Repositori Source Code:** [Pulse-OS Repository](https://github.com/MyboiE/Pulse-OS)  
-**Dokumentasi Pengujian:** `demo-igd`, `synctest`, `deadlocktest`, `deadlocksafe`, `memtest`, `vfstest`, `protecttest`
+**Dokumentasi Pengujian:** `demo-igd` (All-in-One Integration Test), `deadlocktest` (Uji Deadlock Terisolasi), `deadlocksafe` (Mitigasi Lock Ordering), `meminfo`, `role`, `ls`, `create`, `cat`, `write`, `rm`

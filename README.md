@@ -236,11 +236,11 @@ Pulse-OS> demo-igd
 ```
 
 Skenario ini akan membimbing penguji melalui 5 seksi interaktif (tekan **ENTER** pada setiap langkah atau ketik `q` untuk membatalkan):
-1. **[SEKSI 1/5] RBAC & Hak Akses:** Menguji matriks izin peran `Visitor` vs `Emergency Reception`, penolakan akses `Visitor` terhadap file darurat `patient-*`, dan validasi peran invalid.
-2. **[SEKSI 2/5] Alokator Heap & RAMDisk:** Menguji unit alokator memori (*alignment*, *double-free*, *coalescing*, *OOM safety*), penanganan *edge-case* VFS (nama duplikat, buffer overflow, kapasitas penuh), serta alokasi dinamis 3 berkas rekam medis pasien.
-3. **[SEKSI 3/5] Preemptive Priority Scheduler & Threads:** Menguji fail-safe kehabisan pool thread, registrasi 3 thread pasien dengan prioritas triase berbeda, dispatch deterministik (`KRITIS > SERIOUS > STABIL`), dan transisi lengkap 5 status siklus hidup thread (`NEW`, `READY`, `RUNNING`, `WAITING`, `TERMINATED`).
-4. **[SEKSI 4/5] Preemption CPU via Hardware Timer:** Memvalidasi aliran interkoneksi interupsi `IRQ0 -> timer_irq_handler() -> scheduler_tick()` dan membuktikan context switch preemptive.
-5. **[SEKSI 5/5] Sinkronisasi, Deadlock & Cleanup:** Menguji proteksi ruang tindakan via Mutex strict ownership, verifikasi antrean waiter & handoff langsung, uji race condition counter (tanpa lock vs dengan mutex), mitigasi deadlock via *Global Lock Ordering*, pembersihan seluruh resource VFS/memori, dan verifikasi akhir *Zero Memory Leak* (`0 / 64 / 0 bytes`).
+1. **[BAGIAN 1/5] RBAC & Hak Akses:** Menguji matriks izin peran `Visitor` vs `Emergency Reception`, penolakan akses `Visitor` terhadap file darurat `patient-*`, dan validasi peran invalid.
+2. **[BAGIAN 2/5] Alokator Heap & RAMDisk:** Menguji unit alokator memori (*alignment*, *double-free*, *coalescing*, *OOM safety*), penanganan *edge-case* VFS (nama duplikat, buffer overflow, kapasitas penuh), serta alokasi dinamis 3 berkas rekam medis pasien.
+3. **[BAGIAN 3/5] Preemptive Priority Scheduler & Threads:** Menguji fail-safe kehabisan pool thread, registrasi 3 thread pasien dengan prioritas triase berbeda, dispatch deterministik (`KRITIS > SERIOUS > STABIL`), dan transisi lengkap 5 status siklus hidup thread (`NEW`, `READY`, `RUNNING`, `WAITING`, `TERMINATED`).
+4. **[BAGIAN 4/5] Preemption CPU via Hardware Timer:** Memvalidasi aliran interkoneksi interupsi `IRQ0 -> timer_irq_handler() -> scheduler_tick()` dan membuktikan context switch preemptive.
+5. **[BAGIAN 5/5] Sinkronisasi, Deadlock & Cleanup:** Menguji proteksi ruang tindakan via Mutex strict ownership, verifikasi antrean waiter & handoff langsung, uji race condition counter (tanpa lock vs dengan mutex), mitigasi deadlock via *Global Lock Ordering*, pembersihan seluruh resource VFS/memori, dan verifikasi akhir *Zero Memory Leak* (`0 / 64 / 0 bytes`).
 
 ---
 

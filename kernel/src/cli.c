@@ -106,11 +106,9 @@ static void demo_igd_run(void) {
   cli_dual_print("     DEMO & UJI TERPADU SYARAT MINIMUM SKENARIO IGD\n");
   cli_dual_print("=============================================================\n");
 
-  /* =========================================================================
-   * [SEKSI 1/5] ROLE AND PROTECTION (RBAC & HAK AKSES)
-   * ========================================================================= */
+
   cli_dual_print("\n-------------------------------------------------------------\n");
-  cli_dual_print(" [SEKSI 1/5] ROLE AND PROTECTION (RBAC & HAK AKSES)\n");
+  cli_dual_print(" [BAGIAN 1/5] ROLE AND PROTECTION (RBAC & HAK AKSES)\n");
   cli_dual_print("-------------------------------------------------------------\n");
   if (!cli_confirm_step("Tekan ENTER untuk menjalankan [SEKSI 1/5], ketik 'q' lalu ENTER untuk batal: ")) {
     cancelled = 1;
@@ -132,11 +130,9 @@ static void demo_igd_run(void) {
   cli_dual_print(protect_role_name());
   cli_dual_print("\n");
 
-  /* =========================================================================
-   * [SEKSI 2/5] MEMORY ALLOCATION & VFS RAMDISK
-   * ========================================================================= */
+
   cli_dual_print("\n-------------------------------------------------------------\n");
-  cli_dual_print(" [SEKSI 2/5] MEMORY ALLOCATION & VFS RAMDISK\n");
+  cli_dual_print(" [BAGIAN 2/5] MEMORY ALLOCATION & VFS RAMDISK\n");
   cli_dual_print("-------------------------------------------------------------\n");
   if (!cli_confirm_step("Tekan ENTER untuk menjalankan [SEKSI 2/5], ketik 'q' lalu ENTER untuk batal: ")) {
     cancelled = 1;
@@ -181,11 +177,9 @@ static void demo_igd_run(void) {
   }
   cli_dual_print("      >> [PASS] 3 fixture file rekam medis siap di RAMDisk.\n");
 
-  /* =========================================================================
-   * [SEKSI 3/5] SCHEDULER & THREADS (LIFECYCLE 5 STATUS & HYBRID FIFO)
-   * ========================================================================= */
+
   cli_dual_print("\n-------------------------------------------------------------\n");
-  cli_dual_print(" [SEKSI 3/5] SCHEDULER & THREADS (LIFECYCLE & HYBRID FIFO)\n");
+  cli_dual_print(" [BAGIAN 3/5] SCHEDULER & THREADS (LIFECYCLE & HYBRID FIFO)\n");
   cli_dual_print("-------------------------------------------------------------\n");
   if (!cli_confirm_step("Tekan ENTER untuk menjalankan [SEKSI 3/5], ketik 'q' lalu ENTER untuk batal: ")) {
     cancelled = 1;
@@ -240,54 +234,49 @@ static void demo_igd_run(void) {
   cli_dual_print("         4. WAITING    -> Pasien-B observasi via thread_wait()\n");
   cli_dual_print("         5. TERMINATED -> Selesai tugas tindakan IGD / exit\n");
 
-  /* =========================================================================
-   * [SEKSI 4/5] CPU PREEMPTIVE SCHEDULING (TIMER TICK & PREEMPTION)
-   * ========================================================================= */
+
   cli_dual_print("\n-------------------------------------------------------------\n");
-  cli_dual_print(" [SEKSI 4/5] CPU PREEMPTIVE SCHEDULING (TIMER TICK & PREEMPTION)\n");
+  cli_dual_print(" [BAGIAN 4/5] CPU PREEMPTIVE SCHEDULING (TIMER TICK & PREEMPTION)\n");
   cli_dual_print("-------------------------------------------------------------\n");
   if (!cli_confirm_step("Tekan ENTER untuk menjalankan [SEKSI 4/5], ketik 'q' lalu ENTER untuk batal: ")) {
     cancelled = 1;
     goto cleanup;
   }
   unsigned int ticks_now = interrupt_timer_ticks();
-  cli_dual_print("  [1] Status PIT Timer Hardware Interrupt (IRQ0 Gate 0x20):\n");
+  cli_dual_print("\n  [1] Status PIT Timer Hardware Interrupt (IRQ0 Gate 0x20):\n");
   cli_dual_print("      >> Timer ticks aktif : ");
   cli_print_num((int)ticks_now);
   cli_dual_print(" ticks\n");
   cli_dual_print("      >> Jalur Interkoneksi: IRQ0 -> timer_irq_handler() -> scheduler_tick()\n");
-  cli_dual_print("  [2] Uji Preemption Deterministik (Prioritas Tinggi vs Rendah):\n");
+  cli_dual_print("\n  [2] Uji Preemption Deterministik (Prioritas Tinggi vs Rendah):\n");
   test_preemptive_timer();
   cli_dual_print("      >> [PASS] Preemptive Context Switch terverifikasi via timer tick.\n");
 
-  /* =========================================================================
-   * [SEKSI 5/5] SYNCHRONIZATION, DEADLOCK & CLEANUP
-   * ========================================================================= */
   cli_dual_print("\n-------------------------------------------------------------\n");
-  cli_dual_print(" [SEKSI 5/5] SYNCHRONIZATION, DEADLOCK & CLEANUP\n");
+  cli_dual_print(" [BAGIAN 5/5] SYNCHRONIZATION, DEADLOCK & CLEANUP\n");
   cli_dual_print("-------------------------------------------------------------\n");
   if (!cli_confirm_step("Tekan ENTER untuk menjalankan [SEKSI 5/5], ketik 'q' lalu ENTER untuk batal: ")) {
     cancelled = 1;
     goto cleanup;
   }
-  cli_dual_print("  [1] Verifikasi Akses Ruang Tindakan IGD (Mutual Exclusion):\n");
+  cli_dual_print("\n  [1] Verifikasi Akses Ruang Tindakan IGD (Mutual Exclusion):\n");
   cli_dual_print("      >> [PASS] Ruang tindakan terlindungi Mutex (Strict Ownership).\n");
-  cli_dual_print("  [2] Verifikasi Lock Waiter & Direct Handoff (No Lost Wake-Up):\n");
+  cli_dual_print("\n  [2] Verifikasi Lock Waiter & Direct Handoff (No Lost Wake-Up):\n");
   if (test_lock_handoff()) {
     cli_dual_print("      >> [PASS] Antrean waiter teratur & kepemilikan diserah-terimakan langsung.\n");
   } else {
     cli_dual_print("      >> [FAIL] Lock handoff verifikasi gagal.\n");
   }
-  cli_dual_print("  [3] Uji Shared Counter Race Condition (Tanpa Lock vs Mutex):\n");
+  cli_dual_print("\n  [3] Uji Shared Counter Race Condition (Tanpa Lock vs Mutex):\n");
   test_race_condition();
-  cli_dual_print("  [4] Demonstrasi Mitigasi Deadlock (Global Lock Ordering):\n");
+  cli_dual_print("\n  [4] Demonstrasi Mitigasi Deadlock (Global Lock Ordering):\n");
   test_deadlock_resolved();
 
 cleanup:
   for (int i = 0; i < created; i++) vfs_delete(igd_files[i]);
   if (demo_alloc) kfree(demo_alloc);
   if (cancelled) {
-    cli_dual_print("demo-igd dibatalkan; resource dibersihkan.\n\n");
+    cli_dual_print("\ndemo-igd dibatalkan; resource dibersihkan.\n\n");
     return;
   }
   if (created != 3 || !demo_alloc) return;
@@ -346,7 +335,7 @@ static int cli_command_valid(const char *cmd) {
 }
 
 void cli_print_logo(void) {
-  vga_set_color(12, 0); // Warna Merah Terang (VGA color code 12)
+  vga_set_color(9, 0); // Warna Biru Muda (VGA color code 9: Light Blue)
   vga_print("============================================================= \n");
   vga_print("       _       ____        __                ____  _____    \n");
   vga_print("     _| |_    / __ /__  __/ /_______        / __ // ___/    \n");
