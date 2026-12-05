@@ -3,11 +3,11 @@
 // Test harness helper for task tests
 static void test_result(int ok, const char *msg) {
     if (ok) {
-        vga_print("  [PASS] ");
-        serial_print("  [PASS] ");
+        vga_print("    [LULUS] ");
+        serial_print("    [LULUS] ");
     } else {
-        vga_print("  [FAIL] ");
-        serial_print("  [FAIL] ");
+        vga_print("    [GAGAL] ");
+        serial_print("    [GAGAL] ");
     }
     vga_print(msg);
     vga_print("\n");

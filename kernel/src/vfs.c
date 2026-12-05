@@ -118,7 +118,7 @@ int vfs_delete(const char *name) {
 }
 
 static void vfs_test_result(int ok, const char *message) {
-  const char *result = ok ? "[PASS] " : "[FAIL] ";
+  const char *result = ok ? "    [LULUS] " : "    [GAGAL] ";
   vga_print(result);
   vga_print(message);
   vga_print("\n");
@@ -139,27 +139,33 @@ void vfs_self_test(void) {
   for (int i = 0; i <= MAX_FILENAME; i++) long_name[i] = 'n';
   long_name[MAX_FILENAME] = '\0';
 
+  vga_print("    Cakupan: pembuatan, nama duplikat/panjang, file tidak ditemukan, batas ukuran\n");
+  serial_print("    Cakupan: pembuatan, nama duplikat/panjang, file tidak ditemukan, batas ukuran\n");
   int ok = vfs_create("vfstest-base") == 0;
-  vfs_test_result(ok, "create succeeds");
-  vfs_test_result(vfs_create("vfstest-base") != 0, "duplicate filename rejected");
+  vfs_test_result(ok, "pembuatan file berhasil");
+  vfs_test_result(vfs_create("vfstest-base") != 0, "nama file duplikat ditolak");
   vfs_test_result(vfs_read("vfstest-missing", data, sizeof(data)) != 0,
-                  "missing file read rejected");
+                  "pembacaan file yang tidak ditemukan ditolak");
   vfs_test_result(vfs_write("vfstest-missing", "x") != 0,
-                  "missing file write rejected");
+                  "penulisan file yang tidak ditemukan ditolak");
   vfs_test_result(vfs_delete("vfstest-missing") != 0,
-                  "missing file delete rejected");
-  vfs_test_result(vfs_create(long_name) != 0, "overlong filename rejected");
+                  "penghapusan file yang tidak ditemukan ditolak");
+  vfs_test_result(vfs_create(long_name) != 0, "nama file terlalu panjang ditolak");
   vfs_test_result(vfs_write("vfstest-base", data) != 0,
-                  "oversized file data rejected");
+                  "data file melebihi batas ukuran ditolak");
+  vga_print("\n    Cakupan: kapasitas buffer saat membaca\n");
+  serial_print("\n    Cakupan: kapasitas buffer saat membaca\n");
   data[MAX_FILE_SIZE - 1] = '\0';
   int exact_write = ok && vfs_write("vfstest-base", data) == 0;
-  vfs_test_result(exact_write, "maximum supported file size accepted");
+  vfs_test_result(exact_write, "batas maksimum ukuran file diterima");
   vfs_test_result(exact_write && vfs_read("vfstest-base", data, MAX_FILE_SIZE - 1) != 0,
-                  "undersized read buffer rejected");
+                  "buffer baca terlalu kecil ditolak");
   vfs_test_result(exact_write && vfs_read("vfstest-base", data, MAX_FILE_SIZE) == 0,
-                  "exact-fit read buffer accepted");
+                  "buffer baca berukuran tepat diterima");
   if (ok) vfs_delete("vfstest-base");
 
+  vga_print("\n    Cakupan: kapasitas maksimum RAMDisk\n");
+  serial_print("\n    Cakupan: kapasitas maksimum RAMDisk\n");
   for (int i = 0; i < MAX_FILES; i++) {
     names[i][0] = 'v'; names[i][1] = 'f'; names[i][2] = 's';
     names[i][3] = 't'; names[i][4] = '0';
@@ -173,7 +179,7 @@ void vfs_self_test(void) {
     }
   }
   vfs_test_result(count > 0 && vfs_create("vfstest-overflow") != 0,
-                  "full RAMDisk rejects create");
+                  "RAMDisk penuh menolak pembuatan file");
   for (int i = 0; i < MAX_FILES; i++)
     if (created[i]) vfs_delete(names[i]);
 }

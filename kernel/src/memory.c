@@ -86,7 +86,7 @@ void memory_get_stats(size_t* used, size_t* available) {
 }
 
 static void test_assert(int ok, const char* message) {
-    const char* result = ok ? "[PASS] " : "[FAIL] ";
+    const char* result = ok ? "    [LULUS] " : "    [GAGAL] ";
     vga_print(result);
     vga_print(message);
     vga_print("\n");
@@ -99,37 +99,37 @@ void memory_self_test(void) {
     size_t before_used, before_free, used, available;
     void* aligned = kmalloc(1);
     test_assert(aligned && ((unsigned long)aligned & (ALIGNMENT - 1u)) == 0,
-                "allocation is aligned");
+                "alamat alokasi sesuai batas penyelarasan");
     kfree(aligned);
-    test_assert(kmalloc(0) == NULL, "zero-size allocation rejected");
+    test_assert(kmalloc(0) == NULL, "alokasi berukuran nol ditolak");
     memory_get_stats(&before_used, &before_free);
     kfree(heap.bytes + HEAP_SIZE - 1u);
     memory_get_stats(&used, &available);
     test_assert(used == before_used && available == before_free,
-                "invalid pointer free ignored");
+                "pelepasan alamat tidak valid diabaikan");
     void* a = kmalloc(128);
     void* b = kmalloc(256);
     memory_get_stats(&used, &available);
     test_assert(a && b && used >= before_used + 384 && available < before_free,
-                "allocation updates used/free capacity");
+                "alokasi menambah penggunaan dan mengurangi kapasitas bebas");
     kfree((unsigned char*)a + 1);
     kfree(a);
     kfree(a);
     memory_get_stats(&used, &available);
     test_assert(used == before_used + 256 && available < before_free,
-                "double free leaves live allocation intact");
+                "bebas ganda tidak merusak alokasi yang masih aktif");
     kfree(b);
     memory_get_stats(&used, &available);
     test_assert(used == before_used && available == before_free,
-                "free restores heap capacity");
+                "pelepasan memulihkan kapasitas heap");
     void* reused = kmalloc(512);
-    test_assert(reused != NULL, "freed/coalesced heap space can be reused");
+    test_assert(reused != NULL, "ruang heap yang digabungkan dapat digunakan kembali");
     kfree(reused);
     void* full = kmalloc(HEAP_SIZE);
-    test_assert(full == NULL, "out-of-memory returns NULL without kernel crash");
+    test_assert(full == NULL, "kehabisan memori mengembalikan NULL tanpa kernel macet");
     memory_get_stats(&used, &available);
     test_assert(used == before_used && available == before_free,
-                "failed allocation leaves heap unchanged");
+                "alokasi gagal tidak mengubah statistik heap");
 }
 
 static void print_kb(size_t bytes) {

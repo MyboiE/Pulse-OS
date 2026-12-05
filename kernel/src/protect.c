@@ -29,11 +29,11 @@ int protect_set_role(user_role_t role) {
 }
 
 const char *protect_role_name(void) {
-    return current_system_role == ROLE_EMERGENCY_RECEPTION ? "Emergency Reception" : "Visitor Administration";
+    return current_system_role == ROLE_EMERGENCY_RECEPTION ? "Resepsionis IGD" : "Administrasi Pengunjung";
 }
 
 static void test_result(int ok, const char* message) {
-    const char* result = ok ? "[PASS] " : "[FAIL] ";
+    const char* result = ok ? "    [LULUS] " : "    [GAGAL] ";
     vga_print(result);
     vga_print(message);
     vga_print("\n");
@@ -43,25 +43,26 @@ static void test_result(int ok, const char* message) {
 }
 
 void test_memory_protection_violation(void) {
-    vga_print("\n[PROTECT] Role access-control test (software RBAC; not hardware memory isolation)\n");
+    vga_print("\n[PERLINDUNGAN] Uji kontrol akses peran (RBAC perangkat lunak; bukan isolasi memori perangkat keras)\n");
+    serial_print("\n[PROTECT] Role access-control test (software RBAC; not hardware memory isolation)\n");
     test_result(check_access_permission(ROLE_EMERGENCY_RECEPTION, ROLE_VISITOR_ADMIN),
-                "emergency reception allowed for visitor administration");
+                "peran resepsionis IGD diizinkan untuk administrasi pengunjung");
     test_result(!check_access_permission(ROLE_VISITOR_ADMIN, ROLE_EMERGENCY_RECEPTION),
-                "visitor administration denied emergency access");
+                "administrasi pengunjung ditolak mengakses sumber daya IGD");
     test_result(!check_access_permission((user_role_t)99, ROLE_VISITOR_ADMIN),
-                "invalid role rejected");
+                "peran tidak valid ditolak");
 }
 
 void protect_self_test(void) {
     user_role_t saved_role = current_system_role;
     protect_set_role(ROLE_VISITOR_ADMIN);
     test_result(protect_resource_allowed(RESOURCE_VISITOR_ADMIN),
-                "visitor administration operation allowed");
+                "operasi administrasi pengunjung diizinkan");
     test_result(!protect_resource_allowed(RESOURCE_EMERGENCY),
-                "visitor administration emergency operation denied");
+                "operasi IGD ditolak untuk administrasi pengunjung");
     protect_set_role(ROLE_EMERGENCY_RECEPTION);
     test_result(protect_resource_allowed(RESOURCE_EMERGENCY),
-                "emergency reception operation allowed");
+                "operasi IGD diizinkan untuk resepsionis IGD");
 
     int emergency_ready = vfs_create("rbac-emergency.test") == 0 &&
                           vfs_write("rbac-emergency.test", "protected") == 0;
@@ -72,22 +73,22 @@ void protect_self_test(void) {
     int visitor_read = visitor_write && vfs_read("visitor-rbac.test", data, sizeof(data)) == 0;
     int visitor_delete = visitor_read && vfs_delete("visitor-rbac.test") == 0;
     test_result(visitor_create && visitor_write && visitor_read && visitor_delete,
-                "VFS visitor create/read/write/delete allowed");
+                "pembuatan, pembacaan, penulisan, dan penghapusan berkas pengunjung diizinkan");
     test_result(emergency_ready && vfs_read("rbac-emergency.test", data, sizeof(data)) != 0,
-                "VFS visitor read emergency denied");
+                "pengunjung ditolak membaca berkas IGD");
     test_result(emergency_ready && vfs_write("rbac-emergency.test", "tampered") != 0,
-                "VFS visitor write emergency denied");
+                "pengunjung ditolak mengubah berkas IGD");
     test_result(vfs_create("rbac-denied.test") != 0,
-                "VFS visitor create emergency denied");
+                "pengunjung ditolak membuat berkas IGD");
     test_result(emergency_ready && vfs_delete("rbac-emergency.test") != 0,
-                "VFS visitor delete emergency denied");
+                "pengunjung ditolak menghapus berkas IGD");
 
     protect_set_role(ROLE_EMERGENCY_RECEPTION);
     int emergency_access = emergency_ready &&
         vfs_read("rbac-emergency.test", data, sizeof(data)) == 0 &&
         vfs_write("rbac-emergency.test", "authorized") == 0 &&
         vfs_delete("rbac-emergency.test") == 0;
-    test_result(emergency_access, "VFS emergency reception read/write/delete allowed");
+    test_result(emergency_access, "resepsionis IGD diizinkan membaca, mengubah, dan menghapus berkas IGD");
     protect_set_role(saved_role);
 }
 

@@ -108,22 +108,22 @@ static void demo_igd_run(void) {
 
 
   cli_dual_print("\n-------------------------------------------------------------\n");
-  cli_dual_print(" [BAGIAN 1/5] ROLE AND PROTECTION (RBAC & HAK AKSES)\n");
+  cli_dual_print(" [BAGIAN 1/5] PERAN DAN PERLINDUNGAN (RBAC & HAK AKSES)\n");
   cli_dual_print("-------------------------------------------------------------\n");
-  if (!cli_confirm_step("Tekan ENTER untuk menjalankan [SEKSI 1/5], ketik 'q' lalu ENTER untuk batal: ")) {
+  if (!cli_confirm_step("Tekan ENTER untuk menjalankan [BAGIAN 1/5], ketik 'q' lalu ENTER untuk batal: ")) {
     cancelled = 1;
     goto cleanup;
   }
-  cli_dual_print("  Role aktif saat ini : ");
+  cli_dual_print("\n  Peran aktif saat ini: ");
   cli_dual_print(protect_role_name());
   cli_dual_print("\n");
   if (!protect_resource_allowed(RESOURCE_EMERGENCY)) {
     cli_dual_print("  [WARN] Mengotorisasi peran Emergency Reception...\n");
     protect_set_role(ROLE_EMERGENCY_RECEPTION);
   }
-  cli_dual_print("  [1] Uji RBAC Lengkap (Visitor vs Emergency & Namespace VFS):\n");
+  cli_dual_print("\n  [1] Uji RBAC dan Hak Akses VFS\n");
   protect_self_test();
-  cli_dual_print("  [2] Uji Matriks Izin & Penolakan Role Invalid:\n");
+  cli_dual_print("\n  [2] Uji Matriks Izin dan Penolakan Peran Tidak Valid\n");
   test_memory_protection_violation();
   protect_set_role(ROLE_EMERGENCY_RECEPTION);
   cli_dual_print("  [3] Peran operasional IGD aktif: ");
@@ -132,66 +132,69 @@ static void demo_igd_run(void) {
 
 
   cli_dual_print("\n-------------------------------------------------------------\n");
-  cli_dual_print(" [BAGIAN 2/5] MEMORY ALLOCATION & VFS RAMDISK\n");
+  cli_dual_print(" [BAGIAN 2/5] ALOKASI MEMORI & RAMDisk VFS\n");
   cli_dual_print("-------------------------------------------------------------\n");
-  if (!cli_confirm_step("Tekan ENTER untuk menjalankan [SEKSI 2/5], ketik 'q' lalu ENTER untuk batal: ")) {
+  if (!cli_confirm_step("Tekan ENTER untuk menjalankan [BAGIAN 2/5], ketik 'q' lalu ENTER untuk batal: ")) {
     cancelled = 1;
     goto cleanup;
   }
   memory_get_stats(&memory_before, &memory_available);
-  cli_dual_print("  [1] Status Memori Awal (Heap):\n");
-  cli_dual_print("      >> Terpakai: ");
+  cli_dual_print("  [1] Statistik Heap Sebelum Pengujian:\n");
+  cli_dual_print("      Terpakai: ");
   cli_print_num((int)memory_before);
-  cli_dual_print(" bytes | Tersedia: ");
+  cli_dual_print(" byte | Tersedia: ");
   cli_print_num((int)memory_available);
-  cli_dual_print(" bytes\n");
+  cli_dual_print(" byte\n");
 
-  cli_dual_print("  [2] Uji Unit Alokator Heap (Align, Double-Free, Coalesce, OOM):\n");
+  cli_dual_print("\n  [2] Uji Alokator Heap\n");
+  cli_dual_print("      Cakupan: penyelarasan, bebas ganda, penggabungan, kehabisan memori\n");
   memory_self_test();
 
-  cli_dual_print("  [3] Uji Edge-Case VFS RAMDisk (Duplikat, Overflow, Full Disk):\n");
+  cli_dual_print("\n  [3] Uji Kondisi Khusus VFS RAMDisk\n");
+  cli_dual_print("      Cakupan: nama duplikat, batas ukuran, disk penuh\n");
   vfs_self_test();
 
-  cli_dual_print("  [4] Alokasi Buffer Dinamis IGD (kmalloc 64 byte)...\n");
+  cli_dual_print("\n  [4] Alokasi Buffer Dinamis IGD (kmalloc 64 byte)\n");
   demo_alloc = kmalloc(64);
   if (!demo_alloc) {
-    cli_dual_print("      >> [FAIL] Alokasi memori heap gagal.\n");
+    cli_dual_print("      >> [GAGAL] Alokasi memori heap gagal.\n");
     goto cleanup;
   }
   memory_get_stats(&memory_during, &memory_available_during);
-  cli_dual_print("      >> [PASS] kmalloc(64) berhasil dialokasikan.\n");
+  cli_dual_print("      >> [LULUS] kmalloc(64) berhasil dialokasikan.\n");
 
-  cli_dual_print("  [5] Pembuatan 3 File Rekam Medis Pasien di VFS RAMDisk:\n");
+  cli_dual_print("\n  [5] Pembuatan 3 Berkas Rekam Medis Pasien di RAMDisk VFS\n");
   for (; created < 3; created++) {
     if (vfs_create(igd_files[created]) != 0 ||
         vfs_write(igd_files[created], records[created]) != 0) break;
-    cli_dual_print("      >> [VFS CREATED] ");
+    cli_dual_print("      >> [BERKAS DIBUAT] ");
     cli_dual_print(igd_files[created]);
     cli_dual_print(" : ");
     cli_dual_print(records[created]);
     cli_dual_print("\n");
   }
   if (created != 3) {
-    cli_dual_print("      >> [FAIL] Gagal menyiapkan file rekam medis di VFS.\n");
+    cli_dual_print("      >> [GAGAL] Gagal menyiapkan file rekam medis di VFS.\n");
     goto cleanup;
   }
-  cli_dual_print("      >> [PASS] 3 fixture file rekam medis siap di RAMDisk.\n");
+  cli_dual_print("      >> [LULUS] 3 berkas rekam medis uji siap di RAMDisk.\n");
 
 
   cli_dual_print("\n-------------------------------------------------------------\n");
-  cli_dual_print(" [BAGIAN 3/5] SCHEDULER & THREADS (LIFECYCLE & HYBRID FIFO)\n");
+  cli_dual_print(" [BAGIAN 3/5] SCHEDULER & THREAD (SIKLUS HIDUP & HYBRID FIFO)\n");
   cli_dual_print("-------------------------------------------------------------\n");
-  if (!cli_confirm_step("Tekan ENTER untuk menjalankan [SEKSI 3/5], ketik 'q' lalu ENTER untuk batal: ")) {
+  if (!cli_confirm_step("Tekan ENTER untuk menjalankan [BAGIAN 3/5], ketik 'q' lalu ENTER untuk batal: ")) {
     cancelled = 1;
     goto cleanup;
   }
-  cli_dual_print("  [1] Uji Fail-Safe Alokasi Thread (Thread-Pool Exhaustion)...\n");
+  cli_dual_print("\n  [1] Uji Fail-Safe Alokasi Thread\n");
+  cli_dual_print("      Cakupan: batas kapasitas thread-pool\n");
   test_thread_pool_exhaustion();
 
-  cli_dual_print("  [2] Uji Deterministik Hybrid Intra-Kelas & FIFO Tie-Break...\n");
+  cli_dual_print("\n  [2] Uji Hybrid Intra-Kelas dan FIFO Tie-Break\n");
   test_hybrid_fifo();
 
-  cli_dual_print("  [3] Registrasi 3 Kernel Thread Pasien IGD (Tugas Berbeda):\n");
+  cli_dual_print("\n  [3] Registrasi 3 Kernel Thread Pasien IGD\n");
   task_sys_init();
   igd_sync_init(1);
   igd_dispatch_count = 0;
@@ -201,75 +204,77 @@ static void demo_igd_run(void) {
   created_tasks[2] = thread_create_prio(igd_names[2], igd_worker_C, PRIO_STABIL, 4, 1);
 
   if (!created_tasks[0] || !created_tasks[1] || !created_tasks[2]) {
-    cli_dual_print("      >> [FAIL] Alokasi thread IGD gagal.\n");
+    cli_dual_print("      >> [GAGAL] Alokasi thread IGD gagal.\n");
     goto cleanup;
   }
   print_thread_states();
-  cli_dual_print("      >> [PASS] 3 Thread Pasien terdaftar (Status: READY, Urutan: FIFO).\n");
+  cli_dual_print("      >> [LULUS] 3 thread pasien terdaftar (status: siap, urutan: FIFO).\n");
 
-  cli_dual_print("  [4] Menjalankan Preemptive Priority Scheduler...\n");
+  cli_dual_print("\n  [4] Menjalankan Preemptive Priority Scheduler\n");
   schedule();
 
-  cli_dual_print("  [5] Hasil Dispatch Deterministik Scheduler:\n");
+  cli_dual_print("\n  [5] Hasil Dispatch Scheduler\n");
   cli_dual_print("      >> Urutan Triase Aktual : ");
   for (int rank = 0; rank < igd_dispatch_count; rank++) {
     int id = igd_dispatch_order[rank];
     cli_dual_print(igd_triage[id]);
     if (rank + 1 < igd_dispatch_count) cli_dual_print(" > ");
   }
-  cli_dual_print("\n      >> [PASS] Eksekusi tepat: KRITIS > SERIOUS > STABIL.\n");
+  cli_dual_print("\n      >> [LULUS] Urutan eksekusi sesuai prioritas triase.\n");
 
-  cli_dual_print("  [6] Status Siklus Hidup Akhir TCB (NEW/READY/RUNNING/WAITING/TERMINATED):\n");
+  cli_dual_print("\n  [6] Status Akhir Thread (NEW/READY/RUNNING/WAITING/TERMINATED)\n");
   for (int i = 0; i < 3; i++) {
     cli_dual_print("      >> ");
     cli_dual_print(igd_names[i]);
     cli_dual_print(" : ");
     cli_dual_print(created_tasks[i]->state == THREAD_TERMINATED ? "TERMINATED\n" : "ACTIVE\n");
   }
-  cli_dual_print("      >> [PASS] Seluruh 5 status & thread selesai ke TERMINATED.\n");
-  cli_dual_print("      >> Ringkasan Transisi 5 Status:\n");
-  cli_dual_print("         1. NEW        -> thread_create_prio() dipanggil\n");
-  cli_dual_print("         2. READY      -> Masuk ke antrean penjadwalan\n");
-  cli_dual_print("         3. RUNNING    -> Scheduler mendispatch thread aktif\n");
-  cli_dual_print("         4. WAITING    -> Pasien-B observasi via thread_wait()\n");
-  cli_dual_print("         5. TERMINATED -> Selesai tugas tindakan IGD / exit\n");
+  cli_dual_print("      >> [LULUS] Thread menyelesaikan seluruh transisi status.\n");
+  cli_dual_print("      Ringkasan transisi status:\n");
+  cli_dual_print("        NEW        : thread_create_prio() dipanggil\n");
+  cli_dual_print("        READY      : masuk antrean penjadwalan\n");
+  cli_dual_print("        RUNNING    : scheduler menjalankan thread\n");
+  cli_dual_print("        WAITING    : Pasien-B menunggu via thread_wait()\n");
+  cli_dual_print("        TERMINATED : tugas IGD selesai\n");
 
 
   cli_dual_print("\n-------------------------------------------------------------\n");
-  cli_dual_print(" [BAGIAN 4/5] CPU PREEMPTIVE SCHEDULING (TIMER TICK & PREEMPTION)\n");
+  cli_dual_print(" [BAGIAN 4/5] PENJADWALAN PREEMPTIF CPU (TIMER TICK)\n");
   cli_dual_print("-------------------------------------------------------------\n");
-  if (!cli_confirm_step("Tekan ENTER untuk menjalankan [SEKSI 4/5], ketik 'q' lalu ENTER untuk batal: ")) {
+  if (!cli_confirm_step("Tekan ENTER untuk menjalankan [BAGIAN 4/5], ketik 'q' lalu ENTER untuk batal: ")) {
     cancelled = 1;
     goto cleanup;
   }
   unsigned int ticks_now = interrupt_timer_ticks();
-  cli_dual_print("\n  [1] Status PIT Timer Hardware Interrupt (IRQ0 Gate 0x20):\n");
+  cli_dual_print("\n  [1] Status Timer PIT dan Interupsi Perangkat Keras (IRQ0 Gate 0x20)\n");
   cli_dual_print("      >> Timer ticks aktif : ");
   cli_print_num((int)ticks_now);
   cli_dual_print(" ticks\n");
   cli_dual_print("      >> Jalur Interkoneksi: IRQ0 -> timer_irq_handler() -> scheduler_tick()\n");
   cli_dual_print("\n  [2] Uji Preemption Deterministik (Prioritas Tinggi vs Rendah):\n");
   test_preemptive_timer();
-  cli_dual_print("      >> [PASS] Preemptive Context Switch terverifikasi via timer tick.\n");
+  cli_dual_print("      >> [LULUS] Context switch preemptif terverifikasi melalui timer tick.\n");
 
   cli_dual_print("\n-------------------------------------------------------------\n");
-  cli_dual_print(" [BAGIAN 5/5] SYNCHRONIZATION, DEADLOCK & CLEANUP\n");
+  cli_dual_print(" [BAGIAN 5/5] SINKRONISASI, DEADLOCK & PEMBERSIHAN\n");
   cli_dual_print("-------------------------------------------------------------\n");
-  if (!cli_confirm_step("Tekan ENTER untuk menjalankan [SEKSI 5/5], ketik 'q' lalu ENTER untuk batal: ")) {
+  if (!cli_confirm_step("Tekan ENTER untuk menjalankan [BAGIAN 5/5], ketik 'q' lalu ENTER untuk batal: ")) {
     cancelled = 1;
     goto cleanup;
   }
-  cli_dual_print("\n  [1] Verifikasi Akses Ruang Tindakan IGD (Mutual Exclusion):\n");
-  cli_dual_print("      >> [PASS] Ruang tindakan terlindungi Mutex (Strict Ownership).\n");
-  cli_dual_print("\n  [2] Verifikasi Lock Waiter & Direct Handoff (No Lost Wake-Up):\n");
+  cli_dual_print("\n  [1] Verifikasi Akses Ruang Tindakan IGD (Mutual Exclusion)\n");
+  cli_dual_print("      >> [LULUS] Ruang tindakan dilindungi Mutex (kepemilikan ketat).\n");
+  cli_dual_print("\n  [2] Verifikasi Lock Waiter dan Direct Handoff (No Lost Wake-Up)\n");
   if (test_lock_handoff()) {
-    cli_dual_print("      >> [PASS] Antrean waiter teratur & kepemilikan diserah-terimakan langsung.\n");
+    cli_dual_print("      >> [LULUS] Antrean waiter teratur; kepemilikan lock diserahkan langsung.\n");
   } else {
-    cli_dual_print("      >> [FAIL] Lock handoff verifikasi gagal.\n");
+    cli_dual_print("      >> [GAGAL] Verifikasi serah-terima lock gagal.\n");
   }
-  cli_dual_print("\n  [3] Uji Shared Counter Race Condition (Tanpa Lock vs Mutex):\n");
+  cli_dual_print("\n  [3] Uji Race Condition pada Shared Counter\n");
+  cli_dual_print("      Cakupan: tanpa lock dibandingkan dengan Mutex\n");
   test_race_condition();
-  cli_dual_print("\n  [4] Demonstrasi Mitigasi Deadlock (Global Lock Ordering):\n");
+  cli_dual_print("\n  [4] Demonstrasi Pencegahan Deadlock\n");
+  cli_dual_print("      Cakupan: urutan global penguncian\n");
   test_deadlock_resolved();
 
 cleanup:
@@ -282,18 +287,25 @@ cleanup:
   if (created != 3 || !demo_alloc) return;
 
   memory_get_stats(&memory_after, &memory_available_after);
-  cli_dual_print("  [5] Pembersihan Resource & Rekonsiliasi Memori:\n");
-  cli_dual_print("      >> [PASS] 3 fixture file rekam medis dihapus dari VFS RAMDisk.\n");
-  cli_dual_print("      >> [PASS] Buffer dinamis 64-byte dibebaskan (kfree).\n");
-  cli_dual_print("      >> Penggunaan Memori (Sebelum/Saat/Sesudah): ");
+  cli_dual_print("\n  [5] Pembersihan Resource dan Rekonsiliasi Memori\n");
+  cli_dual_print("      >> [LULUS] 3 berkas rekam medis uji dihapus dari RAMDisk VFS.\n");
+  cli_dual_print("      >> [LULUS] Buffer dinamis 64 byte dibebaskan (kfree).\n");
+  cli_dual_print("      Statistik Heap (terpakai/tersedia, byte):\n");
+  cli_dual_print("        Sebelum : ");
   cli_print_num((int)memory_before);
   cli_dual_print(" / ");
+  cli_print_num((int)memory_available);
+  cli_dual_print("\n        Saat    : ");
   cli_print_num((int)memory_during);
   cli_dual_print(" / ");
+  cli_print_num((int)memory_available_during);
+  cli_dual_print("\n        Sesudah : ");
   cli_print_num((int)memory_after);
-  cli_dual_print(" bytes\n");
+  cli_dual_print(" / ");
+  cli_print_num((int)memory_available_after);
+  cli_dual_print("\n");
   if (memory_after <= memory_before) {
-    cli_dual_print("      >> [PASS] Zero Memory Leak terverifikasi!\n");
+    cli_dual_print("      >> [LULUS] Tidak ada kebocoran memori.\n");
   }
 
   cli_dual_print("\n=============================================================\n");
