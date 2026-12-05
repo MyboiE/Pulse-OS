@@ -540,19 +540,49 @@ void test_thread_pool_exhaustion(void) {
 }
 
 /* ---------------------------------------------------------------------------
-   Test: Pre‑emptive timer tick validation (non-context-switch version)
+   Test: timer IRQ causes a real priority context switch
    --------------------------------------------------------------------------- */
+static thread_t *preempt_test_high;
+static volatile unsigned int preempt_low_progress;
+static volatile int preempt_high_ran;
+
+static void preempt_test_low_worker(void) {
+    preempt_test_high->triage_class = PRIO_KRITIS;
+    while (!preempt_high_ran) {
+        preempt_low_progress++;
+        __asm__ volatile ("pause");
+    }
+}
+
+static void preempt_test_high_worker(void) {
+    preempt_high_ran = 1;
+}
+
 void test_preemptive_timer(void) {
     __asm__ volatile ("cli");
     task_sys_init();
-    /* Just verify scheduler_tick calls schedule and picks higher prio */
-    thread_create_prio("Low", (void*)0x0, PRIO_STABIL, 1, 1);
-    thread_create_prio("High", (void*)0x0, PRIO_KRITIS, 1, 1);
-    /* Verify high-priority thread would be picked first */
-    int next = pick_next_thread();
-    int ok = (next >= 0 && thread_pool[next].triage_class == PRIO_KRITIS);
-    test_result(ok, "Timer preemption: high-prio picked first");
-    task_sys_init(); /* cleanup */
+    preempt_low_progress = 0;
+    preempt_high_ran = 0;
+    preempt_test_high = thread_create_prio("Preempt-High", preempt_test_high_worker,
+                                           PRIO_STABIL, 1, 1);
+    thread_t *low = thread_create_prio("Preempt-Low", preempt_test_low_worker,
+                                       PRIO_SERIUS, 1, 1);
+    if (!preempt_test_high || !low) {
+        test_result(0, "Timer preemption: test thread allocation");
+        task_sys_init();
+        __asm__ volatile ("sti");
+        return;
+    }
+
+    /* Low runs first. It raises High's priority, then spins without yielding;
+       only a PIT interrupt can dispatch High and let the test finish. */
+    __asm__ volatile ("sti");
+    schedule();
+    __asm__ volatile ("cli");
+    int ok = preempt_high_ran && preempt_low_progress > 0;
+    test_result(ok, "PIT IRQ preempted spinning low thread; high thread ran");
+    task_sys_init();
+    preempt_test_high = 0;
     __asm__ volatile ("sti");
 }
 
