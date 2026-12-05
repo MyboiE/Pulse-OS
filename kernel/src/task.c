@@ -1,5 +1,6 @@
 #include "../include/kernel.h"
 #include "../include/task.h"
+#include "../include/interrupt.h"
 // Test harness helper for task tests
 static void test_result(int ok, const char *msg) {
     if (ok) {
@@ -544,7 +545,19 @@ void test_thread_pool_exhaustion(void) {
    --------------------------------------------------------------------------- */
 static thread_t *preempt_test_high;
 static volatile unsigned int preempt_low_progress;
+static volatile unsigned int preempt_ready_tick;
+static volatile unsigned int preempt_dispatch_tick;
 static volatile int preempt_high_ran;
+static volatile int preempt_test_active;
+
+static void preempt_log_int(const char *label, unsigned int value) {
+    vga_print(label);
+    print_vga_int((int)value);
+    serial_print(label);
+    print_serial_int((int)value);
+    vga_print("\n");
+    serial_print("\n");
+}
 
 static void preempt_test_low_worker(void) {
     preempt_test_high->triage_class = PRIO_KRITIS;
@@ -555,6 +568,13 @@ static void preempt_test_low_worker(void) {
 }
 
 static void preempt_test_high_worker(void) {
+    preempt_dispatch_tick = interrupt_timer_ticks();
+    vga_print("      [IRQ0] HIGH mulai pada timer tick #");
+    print_vga_int((int)preempt_dispatch_tick);
+    vga_print("\n");
+    serial_print("      [IRQ0] HIGH mulai pada timer tick #");
+    print_serial_int((int)preempt_dispatch_tick);
+    serial_print("\n");
     preempt_high_ran = 1;
 }
 
@@ -562,25 +582,36 @@ void test_preemptive_timer(void) {
     __asm__ volatile ("cli");
     task_sys_init();
     preempt_low_progress = 0;
+    preempt_ready_tick = 0;
+    preempt_dispatch_tick = 0;
     preempt_high_ran = 0;
+    preempt_test_active = 1;
     preempt_test_high = thread_create_prio("Preempt-High", preempt_test_high_worker,
                                            PRIO_STABIL, 1, 1);
     thread_t *low = thread_create_prio("Preempt-Low", preempt_test_low_worker,
                                        PRIO_SERIUS, 1, 1);
     if (!preempt_test_high || !low) {
+        preempt_test_active = 0;
         test_result(0, "Timer preemption: test thread allocation");
         task_sys_init();
         __asm__ volatile ("sti");
         return;
     }
 
-    /* Low runs first. It raises High's priority, then spins without yielding;
-       only a PIT interrupt can dispatch High and let the test finish. */
+    preempt_ready_tick = interrupt_timer_ticks();
+    preempt_log_int("      HIGH READY sejak timer tick #", preempt_ready_tick);
+    vga_print("\n      LOW mulai tanpa yield; menunggu IRQ0...\n");
+    serial_print("\n      LOW mulai tanpa yield; menunggu IRQ0...\n");
+    /* Low spins without yielding and raises High's priority. */
     __asm__ volatile ("sti");
     schedule();
     __asm__ volatile ("cli");
-    int ok = preempt_high_ran && preempt_low_progress > 0;
-    test_result(ok, "PIT IRQ preempted spinning low thread; high thread ran");
+    preempt_test_active = 0;
+    preempt_log_int("      LOW progress sebelum preemption: ", preempt_low_progress);
+    preempt_log_int("      HIGH dispatch pada timer tick #", preempt_dispatch_tick);
+    int ok = preempt_high_ran && preempt_low_progress > 0 &&
+             preempt_dispatch_tick > preempt_ready_tick;
+    test_result(ok, "PIT IRQ preempted LOW; HIGH worker ran");
     task_sys_init();
     preempt_test_high = 0;
     __asm__ volatile ("sti");

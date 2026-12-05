@@ -236,6 +236,11 @@ static void demo_igd_run(void) {
   cli_dual_print("        RUNNING    : scheduler menjalankan thread\n");
   cli_dual_print("        WAITING    : Pasien-B menunggu via thread_wait()\n");
   cli_dual_print("        TERMINATED : tugas IGD selesai\n");
+  cli_dual_print("      Visual alur status pada skenario IGD:\n");
+  cli_dual_print("        Pasien-A : NEW -> READY -> RUNNING -> TERMINATED\n");
+  cli_dual_print("        Pasien-B : NEW -> READY -> RUNNING -> WAITING -> READY -> TERMINATED\n");
+  cli_dual_print("        Pasien-C : NEW -> READY -> RUNNING -> TERMINATED\n");
+  cli_dual_print("        Log [TASK] di atas mencatat transisi runtime aktual.\n");
 
 
   cli_dual_print("\n-------------------------------------------------------------\n");
@@ -251,7 +256,9 @@ static void demo_igd_run(void) {
   cli_print_num((int)ticks_now);
   cli_dual_print(" ticks\n");
   cli_dual_print("      >> Jalur Interkoneksi: IRQ0 -> timer_irq_handler() -> scheduler_tick()\n");
-  cli_dual_print("\n  [2] Uji Preemption Deterministik (Prioritas Tinggi vs Rendah):\n");
+  cli_dual_print("\n  [2] Bukti Runtime Preemption (HIGH vs LOW):\n");
+  cli_dual_print("      LOW spin tanpa yield; HIGH dinaikkan prioritasnya.\n");
+  cli_dual_print("      HIGH hanya dapat berjalan setelah PIT IRQ mengubah jadwal.\n");
   test_preemptive_timer();
   cli_dual_print("      >> [LULUS] Context switch preemptif terverifikasi melalui timer tick.\n");
 
@@ -349,13 +356,16 @@ static int cli_command_valid(const char *cmd) {
 void cli_print_logo(void) {
   vga_set_color(9, 0); // Warna Biru Muda (VGA color code 9: Light Blue)
   vga_print("============================================================= \n");
+  vga_set_color(12, 0); // Warna Merah Terang (VGA color code 12: Light Red)
   vga_print("       _       ____        __                ____  _____    \n");
   vga_print("     _| |_    / __ /__  __/ /_______        / __ // ___/    \n");
   vga_print("    |_   _|  / /_/ / / / / / ___/ _ /______/ / / //__ \\     \n");
   vga_print("      |_|   / ____/ /_/ / (__  )  __/_____/ /_/ /___/ /     \n");
   vga_print("           /_/    /__,_/_/____//___/      /____//____/      \n");
   vga_print("                                                            \n");
+  vga_set_color(9, 0); // Warna Biru Muda 
   vga_print("============================================================= \n");
+  vga_set_color(12, 0); // Warna Merah Terang untuk teks "Based on..."
   vga_print("              " BASE_KERNEL "                            \n");
   vga_print("                                                            \n");
   vga_set_color(7, 0); // Kembalikan ke warna default (Abu-abu terang)

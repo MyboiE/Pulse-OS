@@ -22,7 +22,31 @@ void kmain(void) {
 
     // Cetak Banner & Logo ASCII Booting
     cli_print_logo();
-    vga_print("Pulse-OS Kernel Berhasil Di-boot!\n");
+    
+    // Animasi Gimmick Booting Tema Rumah Sakit (EKG + Loading Bar)
+    vga_set_color(9, 0); // Warna Biru Muda untuk status ICU Monitor
+    vga_print("\n[ICU MONITOR] Inisialisasi EKG & Sistem Medis...\n");
+    serial_print("[KERNEL] Starting hospital boot animation...\n");
+    
+    // Simulasi EKG / Loading Bar steps
+    const char* frames[] = {
+        "[EKG] +/\\+/+/__  [==========]   0%",
+        "[EKG] +/+/+/+/__  [##========]  25%",
+        "[EKG] +/____/__  [######====]  60%",
+        "[EKG] ___/+/+/__  [##########] 100%"
+    };
+    
+    vga_set_color(12, 0); // Merah untuk progress bar
+    for (int f = 0; f < 4; f++) {
+        vga_print("\r"); 
+        vga_print(frames[f]);
+        for (volatile int d = 0; d < 15000000; d++) { __asm__ volatile("nop"); }
+    }
+    vga_print("\n");
+    
+    vga_set_color(9, 0); // Biru Muda untuk pesan boot
+    vga_print("Pulse-OS Kernel Berhasil Di-boot!\n\n");
+    vga_set_color(0x07, 0x00); // Kembalikan ke warna default
     serial_print("[KERNEL] Pulse-OS booted successfully.\n");
 
     // Jalankan Shell CLI Internal
